@@ -1,0 +1,43 @@
+{
+  "agents": [
+    "../agents/nightshift-secops-guard.json"
+  ],
+  "candidates": [
+    {
+      "agents": [
+        "../agents/nightshift-secops-guard.json"
+      ],
+      "description": "Baseline candidate generated from a code-first Omega workflow.",
+      "id": "nightshift-secops-guard-workflow-baseline",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "bundleId": "nightshift-secops-guard-framework",
+            "role": "baseline",
+            "workflowId": "nightshift-secops-guard-workflow"
+          }
+        }
+      },
+      "workflow": "../workflows/nightshift-secops-guard-workflow.json"
+    }
+  ],
+  "constraints": {
+    "maxFailedSuites": 0,
+    "minImprovement": 0,
+    "minScore": 1,
+    "requireAllPassed": true
+  },
+  "id": "nightshift-secops-guard-framework-nightshift-secops-guard-workflow-workflow-optimization",
+  "metadata": {
+    "omega": {
+      "framework": {
+        "bundleId": "nightshift-secops-guard-framework",
+        "optimizer": "workflow",
+        "workflowId": "nightshift-secops-guard-workflow"
+      }
+    }
+  },
+  "workflowEvalSuites": [
+    "../workflow-evals/nightshift-secops-guard-framework-nightshift-secops-guard-workflow-workflow-eval.json"
+  ]
+}

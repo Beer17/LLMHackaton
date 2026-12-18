@@ -1,0 +1,38 @@
+{
+  "candidates": [
+    {
+      "description": "Baseline candidate generated from a code-first Omega agent.",
+      "id": "nightshift-secops-guard-baseline",
+      "metadata": {
+        "omega": {
+          "framework": {
+            "agentId": "nightshift-secops-guard",
+            "bundleId": "nightshift-secops-guard-framework",
+            "role": "baseline"
+          }
+        }
+      },
+      "spec": "../agents/nightshift-secops-guard.json"
+    }
+  ],
+  "constraints": {
+    "maxFailedScenarios": 0,
+    "maxFailedSuites": 0,
+    "minImprovement": 0,
+    "minScore": 1,
+    "requireAllPassed": true
+  },
+  "evalSuites": [
+    "../evals/nightshift-secops-guard-framework-nightshift-secops-guard-agent-eval.json"
+  ],
+  "id": "nightshift-secops-guard-framework-nightshift-secops-guard-agent-optimization",
+  "metadata": {
+    "omega": {
+      "framework": {
+        "agentId": "nightshift-secops-guard",
+        "bundleId": "nightshift-secops-guard-framework",
+        "optimizer": "agent"
+      }
+    }
+  }
+}

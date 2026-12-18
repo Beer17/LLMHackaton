@@ -72,31 +72,47 @@ haka/
 
 ## 🚀 Inicio rápido
 
-### 1. Clonar y configurar
+### Paso 1 — Instalar Tirion (✅ Hecho)
 
 ```bash
-git clone https://github.com/Beer17/LLMHackaton.git
-cd LLMHackaton
+curl -fsSL https://raw.githubusercontent.com/tirioncode/tirion/main/install.sh | sh
+```
 
+Tirion CLI instalado en `$HOME/.local/bin/tirion` (v0.5.0.983).
+
+### Paso 2 — Instalar Omega (✅ Hecho)
+
+```bash
+npm i -g @future-agi/omega
+npm install @future-agi/omega-core @future-agi/omega-sdk @future-agi/omega-memory
+omega init nightshift-secops-guard
+```
+
+Archivos de Omega en la raíz: `omega.agent.json`, `omega.workflow.json`, `.omega/`, etc.
+
+> ⚠️ **Pendiente:** Ejecutar `omega setup` para conectar un modelo (API key, ChatGPT, GitHub Copilot, u Ollama local).
+
+### Paso 3 — Conectar SonarQube Cloud (Pendiente)
+
+1. Crear repo público en GitHub (✅ Hecho: https://github.com/Beer17/LLMHackaton.git)
+2. Registrarse en SonarQube Cloud con cuenta de GitHub (gratis para proyectos públicos)
+3. Importar el repo y crear un proyecto
+4. Configurar MCP server en Tirion: `tirion mcp add sonarqube --shared --sonarqube-connection <nombre>`
+
+### Paso 4 — Ejecutar el proyecto
+
+```bash
 # Copiar configuración de entorno
 cp .env.example .env
-# Editar .env con tus tokens reales (SonarQube, Omega, Tirion, etc.)
+# Editar .env con tus tokens reales
 
-# Instalar dependencias
+# Instalar dependencias Python
 pip install -r requirements.txt
-```
 
-### 2. Ejecutar una corrida de prueba (dry-run)
-
-```bash
+# Ejecutar corrida de prueba (dry-run)
 python orchestrator.py --dry-run
-```
 
-Esto simula los 6 agentes sin ejecutar código real, ideal para validar el flujo.
-
-### 3. Ejecutar una corrida real
-
-```bash
+# Ejecución real
 python orchestrator.py --run-id ns-2026-12-18-01
 ```
 
@@ -105,11 +121,21 @@ Esto ejecutará los 6 agentes en secuencia:
 
 Cada paso guarda su estado en `state/checkpoint.json` y escribe en `runs/night-shift.log`.
 
-### 4. Ver resultados
+### Paso 5 — Corrida desatendida 6h + Pull-the-plug test
+
+- Ejecutar los agentes y dejarlos correr al menos 6 horas sin supervisión
+- Guardar el log en `runs/night-shift.log`
+- Detener el proceso a mitad y reiniciar (los agentes retoman desde el último checkpoint)
+
+### Paso 6 — Ver resultados
 
 - **Log nocturno:** `runs/night-shift.log`
 - **Checkpoint:** `state/checkpoint.json`
 - **Morning Report:** `runs/morning-report-YYYY-MM-DD.md`
+
+### Paso 7 — Entregar
+
+- Repo público, enlace a SonarQube Cloud, video demo (máx 3 min), feedback form, posts en redes
 
 ---
 
