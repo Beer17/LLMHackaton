@@ -1,0 +1,15 @@
+{
+  "name": "web",
+  "active": true,
+  "events": [
+    "pull_request",
+    "push",
+    "issues"
+  ],
+  "config": {
+    "url": "https://tu-servidor.com/webhook/nightshift",
+    "content_type": "json",
+    "secret": "tu-webhook-secreto",
+    "insecure_ssl": "0"
+  }
+}

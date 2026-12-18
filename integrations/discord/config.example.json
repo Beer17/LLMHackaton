@@ -1,0 +1,12 @@
+{
+  "webhook_url": "https://discord.com/api/webhooks/TU/WEBHOOK/URL",
+  "username": "NightShift Bot",
+  "avatar_url": "https://tu-dominio.com/bot-avatar.png",
+  "notifications": {
+    "on_vulnerability_found": true,
+    "on_patch_applied": true,
+    "on_quality_gate_failed": true,
+    "on_morning_report_ready": true,
+    "on_process_interrupted": true
+  }
+}

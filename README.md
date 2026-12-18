@@ -5,16 +5,16 @@ Ejecuta tareas de seguridad y posicionamiento mientras duermes: detecta vulnerab
 
 ## 🎯 Propósito
 
-Un pequeño equipo de agentes de IA que trabaja de noche en repositorios de software:
+Un pequeño equipo de 6 agentes de IA que trabaja de noche en repositorios de software:
 
-| Agente | Rol | Enfoque |
-| :--- | :--- | :--- |
-| **Triage de Seguridad (Omega)** | Escanea PRs, ramas y dependencias en busca de vulnerabilidades, secretos expuestos y CVEs | 🔒 Ciberseguridad |
-| **Patch Worker (Tirion headless)** | Aplica parches mínimos aislados para cerrar vulnerabilidades o eliminar secretos | 🔒 Ciberseguridad |
-| **Quality Gate (SonarQube Cloud / MCP)** | Aprueba solo si confirma **0 vulnerabilidades nuevas** y `quality_gate: PASSED` | 🔒 Ciberseguridad |
-| **Triage SEO (Omega)** | Audita meta tags, encabezados, alt texts, ARIA y semántica web | 🔍 SEO |
-| **Patch SEO (Tirion headless)** | Corrige problemas de accesibilidad y SEO en archivos HTML/MD/JS | 🔍 SEO |
-| **Morning Brief (Omega)** | Reporte ejecutivo con antes/después de riesgo, vulnerabilidades cerradas y métricas SEO | 📊 Ambos |
+| Agente | Rol | Enfoque | Stack |
+| :--- | :--- | :--- | :--- |
+| **Triage de Seguridad** | Escanea PRs, ramas y dependencias en busca de vulnerabilidades, secretos expuestos y CVEs | 🔒 Ciberseguridad | Omega |
+| **Patch Worker Seguridad** | Aplica parches mínimos aislados para cerrar vulnerabilidades o eliminar secretos | 🔒 Ciberseguridad | Tirion headless |
+| **Quality Gate Seguridad** | Aprueba solo si confirma **0 vulnerabilidades nuevas** y `quality_gate: PASSED` | 🔒 Ciberseguridad | SonarQube MCP |
+| **Triage SEO** | Audita meta tags, encabezados, alt texts, ARIA y semántica web | 🔍 SEO | Omega |
+| **Patch SEO** | Corrige problemas de accesibilidad y SEO en archivos HTML/MD/JS | 🔍 SEO | Tirion headless |
+| **Morning Brief** | Reporte ejecutivo con antes/después de riesgo, vulnerabilidades cerradas y métricas SEO | 📊 Ambos | Omega |
 
 ## 📁 Estructura del repositorio
 
@@ -29,19 +29,45 @@ haka/
 │   └── workflows/
 │       └── nightshift.yml.example # Workflow nocturno de ejemplo
 ├── agents/
-│   └── .gitkeep                   # Lógica de los agentes (Omega / Tirion)
+│   ├── triage_security.py         # Agente 1: Triage de seguridad (Omega)
+│   ├── patch_worker_security.py   # Agente 2: Patch worker seguridad (Tirion)
+│   ├── quality_gate_security.py   # Agente 3: Quality Gate (SonarQube)
+│   ├── triage_seo.py              # Agente 4: Triage SEO (Omega)
+│   ├── patch_seo.py               # Agente 5: Patch SEO (Tirion)
+│   └── morning_brief.py           # Agente 6: Morning Brief (Omega)
 ├── state/
 │   └── checkpoint.example.json    # Estado persistente para resume ante caídas
 ├── runs/
 │   └── .gitkeep                   # Logs nocturnos y morning reports
-└── docs/
-    ├── obsidian-links.md          # Referencia a notas del vault de Obsidian
-    └── hackathon/                 # Información del hackathon (subida al repo)
-        ├── 00-Guia-Maestra.md
-        ├── 01-Arquitectura-SecOps-Guard.md
-        ├── 02-Checkpoints-y-Guardrails-SecOps.md
-        ├── 03-SEO-Posicionamiento.md
-        └── morning-report-template.md
+├── docs/
+│   ├── obsidian-links.md          # Referencia a notas del vault de Obsidian
+│   └── hackathon/                 # Información del hackathon (subida al repo)
+│       ├── 00-Guia-Maestra.md
+│       ├── 01-Arquitectura-SecOps-Guard.md
+│       ├── 02-Checkpoints-y-Guardrails-SecOps.md
+│       ├── 03-SEO-Posicionamiento.md
+│       ├── 04-Checklist-Reglas-Corrida-Demo.md
+│       └── morning-report-template.md
+└── integrations/
+    ├── github/
+    │   ├── webhook.example.json
+    │   └── actions-nightshift.yml.example
+    ├── slack/
+    │   ├── config.example.json
+    │   └── message_templates.example.json
+    ├── discord/
+    │   └── config.example.json
+    ├── notion/
+    │   ├── config.example.json
+    │   └── databases.example.md
+    ├── obsidian/
+    │   └── vault-integration.example.md
+    ├── sonarqube/
+    │   └── config.example.json
+    ├── omega/
+    │   └── config.example.yaml
+    └── tirion/
+        └── config.example.json
 ```
 
 ## 🛠️ Stack sugerido
@@ -93,6 +119,19 @@ El estado se persiste en `state/checkpoint.json`. Si el proceso muere, Omega ret
 - Notas detalladas del vault: `docs/systemsbeer/NightShift-2026/`
 - Copia de la info del hackathon en este repo: `docs/hackathon/`
 - Enlaces cruzados: `docs/obsidian-links.md`
+
+## 🔗 Integraciones con otras apps
+
+| App | Archivo | Propósito |
+| :--- | :--- | :--- |
+| GitHub | `integrations/github/` | Webhooks y GitHub Actions |
+| Slack | `integrations/slack/` | Notificaciones en canal |
+| Discord | `integrations/discord/` | Notificaciones en servidor |
+| Notion | `integrations/notion/` | Bases de datos de tareas y reportes |
+| Obsidian | `integrations/obsidian/` | Integración con tu vault |
+| SonarQube | `integrations/sonarqube/` | Configuración de quality gates |
+| Omega | `integrations/omega/` | Configuración de orquestación |
+| Tirion | `integrations/tirion/` | Configuración de ejecución headless |
 
 ## 📞 Soporte
 

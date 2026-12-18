@@ -1,0 +1,55 @@
+# Configuración de Omega (Future AGI)
+version: "1.0"
+project: nightshift-secops-guard
+
+orchestration:
+  mode: scheduled
+  schedule: "0 2 * * *"  # 02:00 UTC diario
+  timezone: UTC
+  max_runtime_hours: 6
+
+agents:
+  - name: triage_security
+    type: omega
+    module: agents.triage_security
+    enabled: true
+
+  - name: patch_worker_security
+    type: tirion
+    module: agents.patch_worker_security
+    enabled: true
+
+  - name: quality_gate_security
+    type: sonarqube_mcp
+    module: agents.quality_gate_security
+    enabled: true
+
+  - name: triage_seo
+    type: omega
+    module: agents.triage_seo
+    enabled: true
+
+  - name: patch_seo
+    type: tirion
+    module: agents.patch_seo
+    enabled: true
+
+  - name: morning_brief
+    type: omega
+    module: agents.morning_brief
+    enabled: true
+
+checkpointing:
+  enabled: true
+  path: state/checkpoint.json
+  save_after_each_step: true
+  max_retries: 3
+
+logging:
+  path: runs/night-shift.log
+  level: INFO
+  format: json
+
+notifications:
+  slack_webhook: "${SLACK_WEBHOOK_URL}"
+  discord_webhook: "${DISCORD_WEBHOOK_URL}"

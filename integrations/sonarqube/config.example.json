@@ -1,0 +1,15 @@
+{
+  "cloud_url": "https://sonarcloud.io",
+  "organization": "tu-organizacion",
+  "project_key": "nightshift-secops-guard",
+  "project_name": "NightShift-SecOps Guard",
+  "quality_gate": "NightShift Security Gate",
+  "mcp_endpoint": "http://localhost:3000/mcp",
+  "token": "TU_SONAR_TOKEN",
+  "rules": {
+    "block_on_new_vulnerabilities": true,
+    "block_on_new_bugs": true,
+    "max_new_code_smells": 3,
+    "min_coverage_on_new_code": 80
+  }
+}

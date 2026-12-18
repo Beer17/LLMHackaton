@@ -1,0 +1,10 @@
+{
+  "mode": "headless",
+  "mcp_endpoint": "http://localhost:3001/mcp",
+  "cli_token": "TU_TIRION_CLI_TOKEN",
+  "timeout_seconds": 300,
+  "max_lines_changed": 40,
+  "allow_new_deps": false,
+  "isolated_branch": true,
+  "branch_prefix": "nightshift/"
+}

@@ -1,0 +1,64 @@
+name: NightShift-SecOps Guard
+
+on:
+  schedule:
+    - cron: '0 2 * * *'  # Ejecución nocturna 02:00 UTC
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  nightshift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360  # Máximo 6 horas para corrida desatendida
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependencias
+        run: |
+          pip install -r requirements.txt  # Crear si es necesario
+
+      - name: Ejecutar Triage de Seguridad
+        run: python agents/triage_security.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+      - name: Ejecutar Patch Worker de Seguridad
+        run: python agents/patch_worker_security.py
+        env:
+          TIRION_CLI_TOKEN: ${{ secrets.TIRION_CLI_TOKEN }}
+
+      - name: Ejecutar Quality Gate (SonarQube)
+        run: python agents/quality_gate_security.py
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+
+      - name: Ejecutar Triage SEO
+        run: python agents/triage_seo.py
+
+      - name: Ejecutar Patch SEO
+        run: python agents/patch_seo.py
+
+      - name: Generar Morning Report
+        run: python agents/morning_brief.py
+
+      - name: Subir reporte como artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: morning-report
+          path: runs/morning-report-*.md
+
+      - name: Subir log nocturno
+        uses: actions/upload-artifact@v4
+        with:
+          name: night-shift-log
+          path: runs/night-shift.log

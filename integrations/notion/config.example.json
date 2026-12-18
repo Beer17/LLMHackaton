@@ -1,0 +1,14 @@
+{
+  "api_key": "secret_TU_API_KEY_DE_NOTION",
+  "database_id": "TU_DATABASE_ID",
+  "pages": {
+    "vulnerabilities": "TU_PAGE_ID_VULNERABILIDADES",
+    "patches": "TU_PAGE_ID_PARCHES",
+    "morning_reports": "TU_PAGE_ID_MORNING_REPORTS"
+  },
+  "sync": {
+    "create_task_on_vulnerability": true,
+    "create_task_on_patch": true,
+    "update_morning_report_daily": true
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "webhook_url": "https://hooks.slack.com/services/TU/WEBHOOK/URL",
+  "channel": "#secops-alerts",
+  "username": "nightshift-bot",
+  "icon_emoji": ":robot_face:",
+  "notifications": {
+    "on_vulnerability_found": true,
+    "on_patch_applied": true,
+    "on_quality_gate_failed": true,
+    "on_morning_report_ready": true,
+    "on_process_interrupted": true
+  }
+}

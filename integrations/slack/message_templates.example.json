@@ -1,0 +1,50 @@
+{
+  "vulnerability_found": {
+    "text": "🔒 *NightShift-SecOps Guard* - Vulnerabilidad detectada",
+    "blocks": [
+      {
+        "type": "section",
+        "text": {
+          "type": "mrkdwn",
+          "text": "*Tarea:* {task_id}\n*Severidad:* {severidad}\n*Tipo:* {tipo}\n*Archivos:* {target_files}"
+        }
+      }
+    ]
+  },
+  "patch_applied": {
+    "text": "✅ *NightShift-SecOps Guard* - Parche aplicado",
+    "blocks": [
+      {
+        "type": "section",
+        "text": {
+          "type": "mrkdwn",
+          "text": "*Tarea:* {task_id}\n*Commit:* {commit_sha}\n*Líneas cambiadas:* {lines_changed}\n*Vulnerabilidades corregidas:* {vulnerabilities_fixed}"
+        }
+      }
+    ]
+  },
+  "quality_gate_failed": {
+    "text": "❌ *NightShift-SecOps Guard* - Quality Gate fallido",
+    "blocks": [
+      {
+        "type": "section",
+        "text": {
+          "type": "mrkdwn",
+          "text": "*Tarea:* {task_id}\n*Motivos:* {blocking_reasons}\n*Requiere revisión humana*"
+        }
+      }
+    ]
+  },
+  "morning_report_ready": {
+    "text": "📊 *NightShift-SecOps Guard* - Morning Report listo",
+    "blocks": [
+      {
+        "type": "section",
+        "text": {
+          "type": "mrkdwn",
+          "text": "*Fecha:* {date}\n*Run ID:* {run_id}\n*Estado:* {estado}\n*Reporte:* <{report_url}|Ver Morning Report>"
+        }
+      }
+    ]
+  }
+}
