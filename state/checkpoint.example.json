@@ -1,0 +1,8 @@
+{
+  "run_id": "ns-2026-12-17-01",
+  "completed_steps": ["triage", "patch_worker"],
+  "pending_steps": ["verifier", "reporter"],
+  "active_task_id": "cve-2026-1234",
+  "retry_count": 1,
+  "updated_at": "2026-12-17T03:13:00Z"
+}

@@ -1,0 +1,29 @@
+name: NightShift-SecOps Guard
+
+on:
+  schedule:
+    - cron: '0 2 * * *'  # Ejecución nocturna (2:00 UTC)
+  workflow_dispatch:
+
+jobs:
+  nightshift:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Omega y SonarQube
+        run: |
+          # Instalar Omega CLI (Future AGI)
+          # Configurar variables de entorno de SonarQube Cloud
+          echo "Configurando entorno..."
+
+      - name: Ejecutor nocturno de seguridad
+        run: |
+          # Lanzar Omega con el flujo de triage → patch → verifier → reporter
+          echo "Ejecutando NightShift-SecOps Guard..."
+
+      - name: Generar Morning Report
+        run: |
+          # Generar runs/morning-report-YYYY-MM-DD.md
+          echo "Generando reporte matutino..."

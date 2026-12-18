@@ -1,0 +1,26 @@
+# Configuración de ejemplo para Omega (Future AGI)
+# Copia este archivo a omega.config.yaml y ajusta los valores
+
+nightshift:
+  project: secops-guard
+  max_lines_changed: 40
+  allow_new_deps: false
+  max_retries: 3
+  require_zero_new_vulns: true
+  block_on_security_hotspots: true
+  checkpoint_path: state/checkpoint.json
+  log_path: runs/night-shift.log
+  notify_channel: "#secops-alerts"
+
+# Conexión a SonarQube Cloud / MCP
+sonarqube:
+  cloud_url: https://sonarcloud.io
+  organization: tu-organizacion
+  project_key: tu-proyecto
+  mcp_endpoint: http://localhost:3000/mcp
+
+# Conexión a Tirion (Sonar)
+tirion:
+  mode: headless
+  mcp_endpoint: http://localhost:3001/mcp
+  timeout_seconds: 300

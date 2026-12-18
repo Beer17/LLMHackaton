@@ -1,0 +1,11 @@
+# Configuración de ejemplo para SonarQube Scanner
+# Copia este archivo a sonar-project.properties y ajusta los valores
+
+sonar.projectKey=tu-proyecto
+sonar.projectName=NightShift-SecOps-Guard
+sonar.projectVersion=1.0
+sonar.sources=.
+sonar.exclusions=node_modules/**,venv/**,__pycache__/**
+
+# Lenguaje principal (ajustar según el repo)
+sonar.language=py
