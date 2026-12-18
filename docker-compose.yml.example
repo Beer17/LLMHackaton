@@ -1,0 +1,16 @@
+# NightShift-SecOps Guard - Docker Compose (ejemplo)
+# Copia a docker-compose.yml y ajusta las variables de entorno
+
+version: "3.8"
+
+services:
+  nightshift:
+    build: .
+    container_name: nightshift-secops-guard
+    env_file:
+      - .env
+    volumes:
+      - ./state:/app/state
+      - ./runs:/app/runs
+    command: ["python", "orchestrator.py", "--run-id", "${RUN_ID:-ns-2026-12-18-01}"]
+    # Para ejecución nocturna programada, usar un cron job externo o GitHub Actions
