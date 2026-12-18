@@ -1,0 +1,22 @@
+# NightShift-SecOps Guard - Dependencias Python
+# Ejecutar: pip install -r requirements.txt
+
+# Omega (Future AGI) - Orquestación de agentes
+# omega-client>=1.0.0  # Descomentar cuando esté disponible públicamente
+
+# Tirion (Sonar) - Ejecución headless de código
+# tirion-cli>=1.0.0  # Descomentar cuando esté disponible públicamente
+
+# SonarQube - Análisis estático
+sonar-scanner-cli>=1.0.0
+
+# Utilidades generales
+python-dotenv>=1.0.0
+requests>=2.31.0
+pyyaml>=6.0.1
+pathlib2>=2.3.7.post1
+
+# Desarrollo y pruebas
+pytest>=8.0.0
+black>=24.0.0
+flake8>=7.0.0

@@ -3,9 +3,18 @@ node_modules/
 .env
 .env.local
 *.log
+__pycache__/
+*.pyc
+.venv/
+venv/
 
 # Estado y runs del agente
 state/checkpoint.json
+state/task_spec.json
+state/task_spec_seo.json
+state/patch_result.json
+state/patch_result_seo.json
+state/gate_result.json
 runs/*.log
 runs/morning-report-*.md
 
@@ -20,7 +29,7 @@ runs/morning-report-*.md
 Thumbs.db
 
 # Python
-__pycache__/
-*.pyc
-.venv/
-venv/
+*.egg-info/
+.dist-info/
+build/
+dist/
