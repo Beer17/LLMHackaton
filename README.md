@@ -76,11 +76,12 @@ haka/
 | :--- | :--- | :--- |
 | **1** | Instalar Tirion | ✅ v0.5.0.983 instalado |
 | **2** | Instalar Omega | ✅ v1.5.0 con @future-agi/omega-core, omega-sdk, omega-memory |
-| **3** | Repo público + SonarQube Cloud | ✅ Repo listo | ⏳ Pendiente: conectar MCP |
-| **4** | Construir el equipo (6 agentes) | ✅ Todos creados |
-| **5** | Corrida desatendida 6h | ⏳ Pendiente |
-| **6** | Pull-the-plug test | ⏳ Pendiente |
-| **7** | Entregar (repo, video, form) | ⏳ Pendiente |
+| **3** | Conectar modelo a Omega | ✅ Ollama + qwen3:8b conectado |
+| **4** | Repo público + SonarQube Cloud | ✅ Repo listo | ⏳ Pendiente: conectar MCP |
+| **5** | Construir el equipo (6 agentes) | ✅ Todos creados |
+| **6** | Corrida desatendida 6h | ⏳ Pendiente |
+| **7** | Pull-the-plug test | ⏳ Pendiente |
+| **8** | Entregar (repo, video, form) | ⏳ Pendiente (23 dic 2026, 23:59 IST) |
 
 ---
 
@@ -108,7 +109,17 @@ Omega v1.5.0 instalado. Archivos en la raíz:
 - `.omega/` (framework, workspace, first-run evidence)
 - `package.json`, `tsconfig.json`, `skills.ts`, `tools.ts`, `quickstart.ts`
 
-> ⚠️ **Pendiente:** Ejecutar `omega setup` o `omega login <vendor>` para conectar un modelo (API key, ChatGPT, GitHub Copilot, u Ollama local).
+> ✅ **Conectado:** Ollama con modelo `qwen3:8b` (local, sin API key)
+>
+> Para conectar Omega con Ollama local:
+> ```bash
+> ollama serve &  # Iniciar servidor Ollama
+> omega chat --backend ollama --model qwen3:8b --trust-directory trusted
+> ```
+> Si el modelo tarda en cargar (primer uso, ~5 GB), aumentar el timeout:
+> ```bash
+> OMEGA_MODEL_FIRST_BYTE_TIMEOUT_MS=120000 omega chat --backend ollama --model qwen3:8b
+> ```
 
 ### Paso 3 — Conectar SonarQube Cloud (Pendiente)
 

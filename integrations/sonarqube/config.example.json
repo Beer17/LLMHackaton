@@ -1,6 +1,6 @@
 {
   "cloud_url": "https://sonarcloud.io",
-  "organization": "tu-organizacion",
+  "organization": "tu-organizacion-github",
   "project_key": "nightshift-secops-guard",
   "project_name": "NightShift-SecOps Guard",
   "quality_gate": "NightShift Security Gate",
@@ -11,5 +11,13 @@
     "block_on_new_bugs": true,
     "max_new_code_smells": 3,
     "min_coverage_on_new_code": 80
-  }
+  },
+  "setup_steps": [
+    "1. Registrarse en https://sonarcloud.io con cuenta de GitHub",
+    "2. Importar el repositorio: https://github.com/Beer17/LLMHackaton.git",
+    "3. Crear un proyecto en SonarQube Cloud",
+    "4. Obtener el token de SonarQube y agregarlo a .env",
+    "5. Configurar el MCP server en Tirion: tirion mcp add sonarqube --shared --sonarqube-connection <nombre>",
+    "6. Configurar el quality gate para bloquear si new_vulnerabilities > 0 o new_bugs > 0"
+  ]
 }
