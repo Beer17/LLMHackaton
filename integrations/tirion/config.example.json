@@ -1,4 +1,6 @@
 {
+  "version": "0.5.0.983",
+  "install_path": "$HOME/.local/bin/tirion",
   "mode": "headless",
   "mcp_endpoint": "http://localhost:3001/mcp",
   "cli_token": "TU_TIRION_CLI_TOKEN",
@@ -6,5 +8,17 @@
   "max_lines_changed": 40,
   "allow_new_deps": false,
   "isolated_branch": true,
-  "branch_prefix": "nightshift/"
+  "branch_prefix": "nightshift/",
+  "setup_commands": {
+    "install": "curl -fsSL https://raw.githubusercontent.com/tirioncode/tirion/main/install.sh | sh",
+    "config_init": "tirion config init --local",
+    "mcp_sonarqube": "tirion mcp add sonarqube --shared --sonarqube-connection <nombre_conexion>",
+    "verify": "tirion --version"
+  },
+  "usage_examples": {
+    "interactive": "tirion",
+    "headless": "tirion --prompt \"Ejecuta el parche de seguridad en la rama nightshift/secops/CVE-2026-1234\"",
+    "dry_run": "python orchestrator.py --dry-run",
+    "real_run": "python orchestrator.py --run-id ns-2026-12-18-01"
+  }
 }

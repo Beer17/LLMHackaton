@@ -1,4 +1,4 @@
-# Configuración de ejemplo para Omega (Future AGI)
+# Configuración de Omega (Future AGI) + Tirion (Sonar)
 # Copia este archivo a omega.config.yaml y ajusta los valores
 
 nightshift:
@@ -16,11 +16,25 @@ nightshift:
 sonarqube:
   cloud_url: https://sonarcloud.io
   organization: tu-organizacion
-  project_key: tu-proyecto
+  project_key: nightshift-secops-guard
   mcp_endpoint: http://localhost:3000/mcp
 
-# Conexión a Tirion (Sonar)
+# Conexión a Tirion (Sonar) - YA INSTALADO
 tirion:
+  version: "0.5.0.983"
+  install_path: "$HOME/.local/bin/tirion"
   mode: headless
   mcp_endpoint: http://localhost:3001/mcp
+  cli_token: "${TIRION_CLI_TOKEN}"
   timeout_seconds: 300
+  max_lines_changed: 40
+  allow_new_deps: false
+  isolated_branch: true
+  branch_prefix: "nightshift/"
+
+# Comandos de configuración (ejecutar una sola vez)
+setup:
+  install_tirion: "curl -fsSL https://raw.githubusercontent.com/tirioncode/tirion/main/install.sh | sh"
+  init_config: "tirion config init --local"
+  add_sonarqube_mcp: "tirion mcp add sonarqube --shared --sonarqube-connection <nombre_conexion>"
+  verify_install: "tirion --version"
