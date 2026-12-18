@@ -70,6 +70,49 @@ haka/
         └── config.example.json
 ```
 
+## 🚀 Inicio rápido
+
+### 1. Clonar y configurar
+
+```bash
+git clone https://github.com/Beer17/LLMHackaton.git
+cd LLMHackaton
+
+# Copiar configuración de entorno
+cp .env.example .env
+# Editar .env con tus tokens reales (SonarQube, Omega, Tirion, etc.)
+
+# Instalar dependencias
+pip install -r requirements.txt
+```
+
+### 2. Ejecutar una corrida de prueba (dry-run)
+
+```bash
+python orchestrator.py --dry-run
+```
+
+Esto simula los 6 agentes sin ejecutar código real, ideal para validar el flujo.
+
+### 3. Ejecutar una corrida real
+
+```bash
+python orchestrator.py --run-id ns-2026-12-18-01
+```
+
+Esto ejecutará los 6 agentes en secuencia:
+1. `triage_security` → 2. `patch_worker_security` → 3. `quality_gate_security` → 4. `triage_seo` → 5. `patch_seo` → 6. `morning_brief`
+
+Cada paso guarda su estado en `state/checkpoint.json` y escribe en `runs/night-shift.log`.
+
+### 4. Ver resultados
+
+- **Log nocturno:** `runs/night-shift.log`
+- **Checkpoint:** `state/checkpoint.json`
+- **Morning Report:** `runs/morning-report-YYYY-MM-DD.md`
+
+---
+
 ## 🛠️ Stack sugerido
 
 | Herramienta | Rol | Enfoque |
