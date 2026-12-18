@@ -70,6 +70,20 @@ haka/
         └── config.example.json
 ```
 
+## 📊 Estado de los 7 pasos oficiales del hackathon
+
+| Paso | Descripción | Estado |
+| :--- | :--- | :--- |
+| **1** | Instalar Tirion | ✅ v0.5.0.983 instalado |
+| **2** | Instalar Omega | ✅ v1.5.0 con @future-agi/omega-core, omega-sdk, omega-memory |
+| **3** | Repo público + SonarQube Cloud | ✅ Repo listo | ⏳ Pendiente: conectar MCP |
+| **4** | Construir el equipo (6 agentes) | ✅ Todos creados |
+| **5** | Corrida desatendida 6h | ⏳ Pendiente |
+| **6** | Pull-the-plug test | ⏳ Pendiente |
+| **7** | Entregar (repo, video, form) | ⏳ Pendiente |
+
+---
+
 ## 🚀 Inicio rápido
 
 ### Paso 1 — Instalar Tirion (✅ Hecho)
@@ -78,7 +92,7 @@ haka/
 curl -fsSL https://raw.githubusercontent.com/tirioncode/tirion/main/install.sh | sh
 ```
 
-Tirion CLI instalado en `$HOME/.local/bin/tirion` (v0.5.0.983).
+Tirion CLI instalado en `$HOME/.local/bin/tirion` (v0.5.0.983+a793bae22837).
 
 ### Paso 2 — Instalar Omega (✅ Hecho)
 
@@ -88,9 +102,13 @@ npm install @future-agi/omega-core @future-agi/omega-sdk @future-agi/omega-memor
 omega init nightshift-secops-guard
 ```
 
-Archivos de Omega en la raíz: `omega.agent.json`, `omega.workflow.json`, `.omega/`, etc.
+Omega v1.5.0 instalado. Archivos en la raíz:
+- `omega.agent.json`, `omega.workflow.json`, `omega.blueprint.json`
+- `omega.capabilities.json`, `omega.eval.json`, `omega.simulation.json`
+- `.omega/` (framework, workspace, first-run evidence)
+- `package.json`, `tsconfig.json`, `skills.ts`, `tools.ts`, `quickstart.ts`
 
-> ⚠️ **Pendiente:** Ejecutar `omega setup` para conectar un modelo (API key, ChatGPT, GitHub Copilot, u Ollama local).
+> ⚠️ **Pendiente:** Ejecutar `omega setup` o `omega login <vendor>` para conectar un modelo (API key, ChatGPT, GitHub Copilot, u Ollama local).
 
 ### Paso 3 — Conectar SonarQube Cloud (Pendiente)
 
