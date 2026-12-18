@@ -32,6 +32,20 @@ tirion:
   isolated_branch: true
   branch_prefix: "nightshift/"
 
+# Conexión a Omega con modelo local (Ollama)
+omega:
+  backend: ollama
+  model: qwen3:1.7b
+  ollama_host: http://localhost:11434
+  timeout_seconds: 120
+
+# Comandos para conectar Omega con Ollama
+omega_setup:
+  start_ollama: "ollama serve &"
+  pull_model: "ollama pull qwen3:1.7b"
+  connect_omega: "omega chat --backend ollama --model qwen3:1.7b --trust-directory trusted"
+  verify: "omega --version"
+
 # Comandos de configuración (ejecutar una sola vez)
 setup:
   install_tirion: "curl -fsSL https://raw.githubusercontent.com/tirioncode/tirion/main/install.sh | sh"
