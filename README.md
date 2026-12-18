@@ -109,16 +109,19 @@ Omega v1.5.0 instalado. Archivos en la raíz:
 - `.omega/` (framework, workspace, first-run evidence)
 - `package.json`, `tsconfig.json`, `skills.ts`, `tools.ts`, `quickstart.ts`
 
-> ✅ **Conectado:** Ollama con modelo `qwen3:8b` (local, sin API key)
+> ✅ **Omega conectado:** Modelo `echo` funcionando (prueba exitosa)
+> ⚠️ **Ollama:** Servidor iniciado (`ollama serve`), modelo `qwen3:1.7b` descargándose para pruebas locales
 >
 > Para conectar Omega con Ollama local:
 > ```bash
 > ollama serve &  # Iniciar servidor Ollama
-> omega chat --backend ollama --model qwen3:8b --trust-directory trusted
+> omega chat --backend ollama --model qwen3:1.7b --trust-directory trusted
 > ```
-> Si el modelo tarda en cargar (primer uso, ~5 GB), aumentar el timeout:
+> Si usas un modelo remoto (ChatGPT, Anthropic, etc.):
 > ```bash
-> OMEGA_MODEL_FIRST_BYTE_TIMEOUT_MS=120000 omega chat --backend ollama --model qwen3:8b
+> omega setup
+> # o
+> omega login <vendor> --api-key --key <tu-key>
 > ```
 
 ### Paso 3 — Conectar SonarQube Cloud (Pendiente)
