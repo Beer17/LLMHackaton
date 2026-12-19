@@ -34,12 +34,24 @@ jobs:
       - name: Run Python tests
         run: python test_agents.py
 
+      - name: Verify SonarCloud credentials
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -z "$SONAR_TOKEN" ]; then
+            echo "::error::SONAR_TOKEN secret is missing. Add a SonarCloud token in GitHub Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
       - name: SonarQube Scan
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
         with:
           args: >-
+            -Dsonar.organization=Beer17
+            -Dsonar.projectKey=Beer17_LLMHackaton
             -Dsonar.python.version=3.11
             -Dsonar.tests=test_agents.py,scripts/pull_the_plug_test.py
             -Dsonar.sources=agents,orchestrator.py,quickstart.ts,skills.ts,tools.ts,scripts/run_night_shift.py,scripts.omega

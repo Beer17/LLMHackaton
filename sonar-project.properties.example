@@ -1,7 +1,8 @@
 # Configuración de ejemplo para SonarQube Scanner
 # Copia este archivo a sonar-project.properties y ajusta los valores
 
-sonar.projectKey=nightshift-secops-guard
+sonar.organization=Beer17
+sonar.projectKey=Beer17_LLMHackaton
 sonar.projectName=NightShift-SecOps-Guard
 sonar.projectVersion=1.0
 sonar.sources=agents,orchestrator.py,quickstart.ts,skills.ts,tools.ts,scripts/run_night_shift.py,scripts.omega
