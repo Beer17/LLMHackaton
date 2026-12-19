@@ -6,10 +6,17 @@ Salida: task_spec.json
 Stack: Omega (Future AGI)
 """
 
-import json
 import os
-from datetime import datetime, timezone
 from pathlib import Path
+
+try:
+    from .common import load_checkpoint as shared_load_checkpoint
+    from .common import save_checkpoint as shared_save_checkpoint
+    from .common import utc_now_iso, write_json
+except ImportError:
+    from common import load_checkpoint as shared_load_checkpoint
+    from common import save_checkpoint as shared_save_checkpoint
+    from common import utc_now_iso, write_json
 
 
 CHECKPOINT_PATH = Path("state/checkpoint.json")
@@ -17,24 +24,21 @@ TASK_SPEC_PATH = Path("state/task_spec.json")
 
 
 def load_checkpoint() -> dict:
-    if CHECKPOINT_PATH.exists():
-        with open(CHECKPOINT_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
+    checkpoint = shared_load_checkpoint(CHECKPOINT_PATH)
+    if checkpoint:
+        return checkpoint
     return {
-        "run_id": f"ns-{datetime.now(timezone.utc).strftime('%Y-%m-%d')}-01",
+        "run_id": f"ns-{utc_now_iso()[:10]}-01",
         "completed_steps": [],
         "pending_steps": ["triage", "patch_worker", "verifier", "reporter"],
         "active_task_id": None,
         "retry_count": 0,
-        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": utc_now_iso(),
     }
 
 
 def save_checkpoint(checkpoint: dict) -> None:
-    CHECKPOINT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
-    with open(CHECKPOINT_PATH, "w", encoding="utf-8") as f:
-        json.dump(checkpoint, f, indent=2, ensure_ascii=False)
+    shared_save_checkpoint(checkpoint, CHECKPOINT_PATH)
 
 
 def scan_security_targets() -> list[dict]:
@@ -89,9 +93,7 @@ def main() -> None:
     task = tasks[0]  # Seleccionar tarea de mayor prioridad
     task_spec = generate_task_spec(task, checkpoint["run_id"])
 
-    TASK_SPEC_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with open(TASK_SPEC_PATH, "w", encoding="utf-8") as f:
-        json.dump(task_spec, f, indent=2, ensure_ascii=False)
+    write_json(TASK_SPEC_PATH, task_spec)
 
     checkpoint["completed_steps"].append("triage")
     checkpoint["active_task_id"] = task["task_id"]

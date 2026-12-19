@@ -6,22 +6,18 @@ Salida: runs/morning-report-YYYY-MM-DD.md
 Stack: Omega (Future AGI)
 """
 
-import json
-import os
 from datetime import datetime, timezone
 from pathlib import Path
+
+try:
+    from .common import load_checkpoint as shared_load_checkpoint
+except ImportError:
+    from common import load_checkpoint as shared_load_checkpoint
 
 
 LOG_PATH = Path("runs/night-shift.log")
 CHECKPOINT_PATH = Path("state/checkpoint.json")
 REPORT_DIR = Path("runs")
-
-
-def load_checkpoint() -> dict:
-    if CHECKPOINT_PATH.exists():
-        with open(CHECKPOINT_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return {}
 
 
 def read_log() -> str:
@@ -78,7 +74,7 @@ Generado automáticamente por NightShift-SecOps Guard.
 
 
 def main() -> None:
-    checkpoint = load_checkpoint()
+    checkpoint = shared_load_checkpoint()
     log_content = read_log()
 
     report = generate_morning_report(checkpoint, log_content)

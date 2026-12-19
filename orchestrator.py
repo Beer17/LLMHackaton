@@ -5,12 +5,13 @@ Uso: python orchestrator.py [--run-id ns-YYYY-MM-DD-01] [--dry-run]
 """
 
 import argparse
-import json
 import subprocess
 import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from agents.common import append_log, load_checkpoint as shared_load_checkpoint
+from agents.common import save_checkpoint as shared_save_checkpoint
 
 CHECKPOINT_PATH = Path("state/checkpoint.json")
 LOG_PATH = Path("runs/night-shift.log")
@@ -27,18 +28,14 @@ AGENT_SEQUENCE = [
 
 
 def log(message: str, run_id: str) -> None:
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    entry = f"[{timestamp}] run_id={run_id} | {message}\n"
-    with open(LOG_PATH, "a", encoding="utf-8") as f:
-        f.write(entry)
+    entry = append_log(LOG_PATH, run_id, message)
     print(entry, end="")
 
 
 def load_checkpoint() -> dict:
-    if CHECKPOINT_PATH.exists():
-        with open(CHECKPOINT_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
+    checkpoint = shared_load_checkpoint(CHECKPOINT_PATH)
+    if checkpoint:
+        return checkpoint
     return {
         "run_id": "",
         "completed_steps": [],
@@ -50,10 +47,7 @@ def load_checkpoint() -> dict:
 
 
 def save_checkpoint(checkpoint: dict) -> None:
-    CHECKPOINT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
-    with open(CHECKPOINT_PATH, "w", encoding="utf-8") as f:
-        json.dump(checkpoint, f, indent=2, ensure_ascii=False)
+    shared_save_checkpoint(checkpoint, CHECKPOINT_PATH)
 
 
 def reset_for_new_run(run_id: str) -> dict:
