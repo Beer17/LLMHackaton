@@ -9,8 +9,8 @@ echo "  NightShift-SecOps Guard - Demo Completo"
 echo "========================================"
 echo ""
 
-REPO_DIR="/home/miguelb/Documentos/Systembeer/haka"
-RUN_ID="ns-2026-12-18-01"
+REPO_DIR="/home/miguelbeer/Documentos/systeembeer/LLMHackaton/LLMHackaton"
+RUN_ID="ns-2026-12-19-01"
 
 cd "$REPO_DIR"
 
@@ -42,10 +42,10 @@ echo ""
 
 echo "[6/6] Verificando archivos generados..."
 echo "  state/checkpoint.json:"
-  cat state/checkpoint.json 2>/dev/null || echo "    No encontrado"
+  echo "$(cat state/checkpoint.json 2>/dev/null || echo "    No encontrado")"
 echo ""
 echo "  runs/night-shift.log (últimas 5 líneas):"
-  tail -5 runs/night-shift.log 2>/dev/null || echo "    No encontrado"
+  echo "$(tail -5 runs/night-shift.log 2>/dev/null || echo "    No encontrado")"
 echo ""
 
 echo "========================================"

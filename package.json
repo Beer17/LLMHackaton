@@ -8,7 +8,7 @@
     "validate": "omega validate --spec omega.agent.json --json",
     "workflow": "omega workflow run omega.workflow.json --input \"hello\" --json",
     "framework": "omega framework check .omega/framework/*/omega.framework.json --json",
-    "check:scaffold": "tsx scripts/check-scaffold.ts",
+    "check:scaffold": "tsx scripts.omega/check-scaffold.ts",
     "prepack": "npm run check:scaffold"
   },
   "dependencies": {

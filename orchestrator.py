@@ -70,12 +70,19 @@ def reset_for_new_run(run_id: str) -> dict:
 
 
 def run_agent(script_name: str, step_name: str, run_id: str, max_retries: int = 3) -> bool:
+    script_path = AGENTS_DIR / script_name
+
+    # Validar que el script existe antes de ejecutar
+    if not script_path.exists():
+        log(f"Agente {script_name} no encontrado en {script_path}. Saltando paso {step_name}.", run_id)
+        return False
+
     log(f"Iniciando agente: {script_name} (paso: {step_name})", run_id)
 
     for attempt in range(1, max_retries + 1):
         try:
             result = subprocess.run(
-                [sys.executable, str(AGENTS_DIR / script_name)],
+                [sys.executable, str(script_path)],
                 capture_output=True,
                 text=True,
                 timeout=300,
