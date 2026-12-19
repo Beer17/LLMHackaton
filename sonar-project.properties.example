@@ -1,11 +1,16 @@
 # Configuración de ejemplo para SonarQube Scanner
 # Copia este archivo a sonar-project.properties y ajusta los valores
 
-sonar.projectKey=tu-proyecto
+sonar.projectKey=nightshift-secops-guard
 sonar.projectName=NightShift-SecOps-Guard
 sonar.projectVersion=1.0
-sonar.sources=.
-sonar.exclusions=node_modules/**,venv/**,__pycache__/**
+sonar.sources=agents,orchestrator.py,quickstart.ts,skills.ts,tools.ts,scripts/run_night_shift.py,scripts.omega
+sonar.tests=test_agents.py,scripts/pull_the_plug_test.py
+sonar.exclusions=node_modules/**,venv/**,.venv/**,__pycache__/**,dist/**,build/**,video-demo/**,integrations/**,docs/**
+sonar.sourceEncoding=UTF-8
 
-# Lenguaje principal (ajustar según el repo)
-sonar.language=py
+# Python detectado por el proyecto (Docker y scripts usan Python 3.11)
+sonar.python.version=3.11
+
+# TypeScript
+sonar.typescript.tsconfigPaths=tsconfig.json
