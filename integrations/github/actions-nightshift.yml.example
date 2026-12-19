@@ -15,12 +15,10 @@ jobs:
     timeout-minutes: 360  # Máximo 6 horas para corrida desatendida
     steps:
       - name: Checkout repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Configurar Python
-        uses: actions/setup-python@v4
-        with:
-          python-version: '3.11'
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
 
       - name: Instalar dependencias
         run: |
@@ -52,13 +50,13 @@ jobs:
         run: python agents/morning_brief.py
 
       - name: Subir reporte como artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: morning-report
           path: runs/morning-report-*.md
 
       - name: Subir log nocturno
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: night-shift-log
           path: runs/night-shift.log
