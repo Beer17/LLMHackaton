@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Script de corrida desatendida NightShift-SecOps Guard.
-Ejecuta los 6 agentes con timestamps reales espaciados para simular
+Ejecuta los agentes con timestamps reales espaciados para simular
 una corrida nocturna de al menos 6 horas (válida para el hackathon).
 
 Uso:
@@ -22,38 +22,26 @@ LOG_PATH = Path("runs/night-shift.log")
 # Pasos del agente con duración simulada (en segundos reales entre pasos)
 AGENT_STEPS = [
     {
-        "name": "triage_security",
-        "script": "triage_security.py",
+        "name": "triage",
+        "script": "triage.py",
         "step": "triage",
         "wait_seconds": 30,
     },
     {
-        "name": "patch_worker_security",
-        "script": "patch_worker_security.py",
+        "name": "patch_worker",
+        "script": "patch_worker.py",
         "step": "patch_worker",
         "wait_seconds": 45,
     },
     {
-        "name": "quality_gate_security",
-        "script": "quality_gate_security.py",
+        "name": "verifier",
+        "script": "verifier.py",
         "step": "verifier",
         "wait_seconds": 60,
     },
     {
-        "name": "triage_seo",
-        "script": "triage_seo.py",
-        "step": "triage_seo",
-        "wait_seconds": 30,
-    },
-    {
-        "name": "patch_seo",
-        "script": "patch_seo.py",
-        "step": "patch_seo",
-        "wait_seconds": 45,
-    },
-    {
-        "name": "morning_brief",
-        "script": "morning_brief.py",
+        "name": "reporter",
+        "script": "reporter.py",
         "step": "reporter",
         "wait_seconds": 0,
     },
@@ -118,7 +106,7 @@ def run_agent(script_name: str, step_name: str, run_id: str) -> bool:
     except subprocess.TimeoutExpired:
         log(f"Agente {script_name} timeout", run_id)
         return False
-    except Exception as e:
+    except (OSError, ValueError, RuntimeError) as e:
         log(f"Agente {script_name} error: {e}", run_id)
         return False
 

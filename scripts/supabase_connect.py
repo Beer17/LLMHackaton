@@ -54,7 +54,7 @@ def test_connection():
         print("✅ Conexión exitosa a Supabase")
         print(f"   Registros en agent_runs: {len(result.data)}")
         return True
-    except Exception as e:
+    except (OSError, ValueError, RuntimeError) as e:
         print(f"❌ Error conectando a Supabase: {e}")
         print("\n   Posibles causas:")
         print("   - SUPABASE_URL o SUPABASE_ANON_KEY incorrectos en .env")

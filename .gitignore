@@ -2,6 +2,7 @@
 node_modules/
 .env
 .env.local
+.env~
 *.log
 __pycache__/
 *.pyc
@@ -41,3 +42,9 @@ docs/supabase-sqleditor-info.md
 .dist-info/
 build/
 dist/
+
+# Coverage reports (generados para SonarQube CI, no se suben a git)
+.coverage
+coverage.xml
+.coverage/**
+htmlcov/

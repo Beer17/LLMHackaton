@@ -18,24 +18,14 @@ CHECKPOINT_PATH = Path("state/checkpoint.json")
 LOG_PATH = Path("runs/night-shift.log")
 AGENTS_DIR = Path("agents")
 
-# Timeout por agente en segundos (0 = sin límite, modo producción)
-AGENT_TIMEOUT = 0  # sin timeout forzado para evitar cortes prematuros
+# Timeout por agente en segundos (None = sin límite, modo producción)
+AGENT_TIMEOUT = None  # sin timeout forzado para evitar cortes prematuros
 
 AGENT_SEQUENCE = [
-    {"name": "triage_security", "script": "triage_security.py", "step": "triage"},
-    {
-        "name": "patch_worker_security",
-        "script": "patch_worker_security.py",
-        "step": "patch_worker",
-    },
-    {
-        "name": "quality_gate_security",
-        "script": "quality_gate_security.py",
-        "step": "verifier",
-    },
-    {"name": "triage_seo", "script": "triage_seo.py", "step": "triage_seo"},
-    {"name": "patch_seo", "script": "patch_seo.py", "step": "patch_seo"},
-    {"name": "morning_brief", "script": "morning_brief.py", "step": "reporter"},
+    {"name": "triage", "script": "triage.py", "step": "triage"},
+    {"name": "patch_worker", "script": "patch_worker.py", "step": "patch_worker"},
+    {"name": "verifier", "script": "verifier.py", "step": "verifier"},
+    {"name": "reporter", "script": "reporter.py", "step": "reporter"},
 ]
 
 
@@ -75,16 +65,6 @@ def reset_for_new_run(run_id: str) -> dict:
     return checkpoint
 
 
-def heartbeat_log(run_id: str, elapsed_minutes: float, min_hours: int) -> None:
-    """Escribe un heartbeat al log para demostrar que el proceso sigue activo."""
-    remaining_minutes = (min_hours * 60) - elapsed_minutes
-    log(
-        f"[HEARTBEAT] Corrida activa — transcurrido {elapsed_minutes:.1f} min, "
-        f"restantes {remaining_minutes:.1f} min hasta las {min_hours}h mínimas",
-        run_id,
-    )
-
-
 def run_agent(
     script_name: str, step_name: str, run_id: str, max_retries: int = 3
 ) -> bool:
@@ -106,7 +86,7 @@ def run_agent(
                 [sys.executable, str(script_path)],
                 capture_output=True,
                 text=True,
-                timeout=AGENT_TIMEOUT if AGENT_TIMEOUT > 0 else None,
+                timeout=AGENT_TIMEOUT,
             )
 
             if result.returncode == 0:
@@ -129,7 +109,7 @@ def run_agent(
                 f"Agente {script_name} timeout (intento {attempt}/{max_retries})",
                 run_id,
             )
-        except Exception as e:
+        except (OSError, ValueError, RuntimeError) as e:
             log(f"Agente {script_name} error inesperado: {e}", run_id)
 
         if attempt < max_retries:
@@ -160,7 +140,7 @@ def wait_for_min_hours(
         log(
             f"[HEARTBEAT] Corrida desatendida activa — "
             f"transcurrido {elapsed_minutes:.1f} min, "
-            f"restantes {remaining_minutes:.1f} min hasta las {args.min_hours} h mínimas",
+            f"restantes {remaining_minutes:.1f} min hasta las {min_hours} h mínimas",
             run_id,
         )
 

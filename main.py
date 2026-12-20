@@ -17,6 +17,7 @@ Uso:
 
 import argparse
 import json
+import os
 import signal
 import subprocess
 import sys
@@ -115,7 +116,8 @@ def load_checkpoint() -> dict:
         try:
             with open(CHECKPOINT_PATH, "r", encoding="utf-8") as f:
                 return json.load(f)
-        except Exception:
+        except (json.JSONDecodeError, OSError) as e:
+            log(f"[OMEGA] Error leyendo checkpoint: {e}", os.environ.get("RUN_ID", "unknown"))
             pass
     return {
         "run_id": "",
@@ -184,7 +186,7 @@ def run_agent_via_omega(member: dict, run_id: str, max_retries: int = 3) -> bool
 
         except subprocess.TimeoutExpired:
             log(f"[OMEGA] Agente {member['script']} timeout (intento {attempt}/{max_retries})", run_id)
-        except Exception as e:
+        except (OSError, ValueError, RuntimeError) as e:
             log(f"[OMEGA] Agente {member['script']} error inesperado: {e}", run_id)
 
         if attempt < max_retries:

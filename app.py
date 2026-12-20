@@ -40,7 +40,7 @@ def read_json(path: Path, default=None):
     try:
         with path.open("r", encoding="utf-8") as f:
             return json.load(f)
-    except Exception:
+    except (json.JSONDecodeError, OSError):
         return default
 
 
@@ -93,7 +93,7 @@ def run_orchestrator(run_id: str, q: queue.Queue):
             q.put(f"\n[{utc_now_iso()}] Corrida completada exitosamente.\n")
         else:
             q.put(f"\n[{utc_now_iso()}] Corrida terminó con código {process.returncode}.\n")
-    except Exception as e:
+    except (OSError, ValueError, RuntimeError) as e:
         q.put(f"\n[{utc_now_iso()}] Error ejecutando orchestrator: {e}\n")
     finally:
         is_running = False
