@@ -42,12 +42,27 @@ jobs:
             echo "::error::SONAR_TOKEN secret is missing. Add a SonarCloud token in GitHub Settings > Secrets and variables > Actions."
             exit 1
           fi
-          response=$(curl --fail --silent --show-error --user "$SONAR_TOKEN:" "https://sonarcloud.io/api/authentication/validate")
-          if ! printf '%s' "$response" | grep -q '"valid":true'; then
-            echo "::error::SONAR_TOKEN was rejected by SonarCloud. Generate a new token and replace the GitHub repository secret."
+
+          echo "::add-mask::$SONAR_TOKEN"
+
+          auth_status=$(curl --silent --output /tmp/sonar-auth.json --write-out '%{http_code}' --user "$SONAR_TOKEN:" "https://sonarcloud.io/api/authentication/validate")
+          if [ "$auth_status" != "200" ]; then
+            echo "::error::SonarCloud rejected the token (HTTP $auth_status)."
             exit 1
           fi
-          echo "SonarCloud token validated"
+
+          if ! grep -q '"valid":true' /tmp/sonar-auth.json; then
+            echo "::error::The SONAR_TOKEN is invalid. Revoke it, generate a new SonarCloud token, and replace the GitHub secret."
+            exit 1
+          fi
+
+          project_status=$(curl --silent --output /tmp/sonar-project.json --write-out '%{http_code}' --user "$SONAR_TOKEN:" "https://sonarcloud.io/api/components/show?component=Beer17_LLMHackaton&organization=Beer17")
+          if [ "$project_status" != "200" ]; then
+            echo "::error::SonarCloud project Beer17_LLMHackaton is not accessible (HTTP $project_status). Check project visibility, organization, and token permissions."
+            exit 1
+          fi
+
+          echo "SonarCloud token and project are validated"
 
       - name: SonarQube Scan
         uses: SonarSource/sonarqube-scan-action@fd88b7d7ccbaefd23d8f36f73b59db7a3d246602 # v6
