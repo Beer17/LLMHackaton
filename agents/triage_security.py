@@ -99,7 +99,9 @@ def main() -> None:
     checkpoint["active_task_id"] = task["task_id"]
     save_checkpoint(checkpoint)
 
-    print(f"[triage_security] Tarea generada: {task['task_id']} -> state/task_spec.json")
+    print(
+        f"[triage_security] Tarea generada: {task['task_id']} -> state/task_spec.json"
+    )
 
 
 if __name__ == "__main__":

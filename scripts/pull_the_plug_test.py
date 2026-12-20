@@ -18,16 +18,21 @@ Uso:
 
 import argparse
 import json
-import subprocess
 import sys
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 CHECKPOINT_PATH = Path("state/checkpoint.json")
 LOG_PATH = Path("runs/night-shift.log")
 
-STEPS_SEQUENCE = ["triage", "patch_worker", "verifier", "triage_seo", "patch_seo", "reporter"]
+STEPS_SEQUENCE = [
+    "triage",
+    "patch_worker",
+    "verifier",
+    "triage_seo",
+    "patch_seo",
+    "reporter",
+]
 
 
 def log(message: str, run_id: str) -> None:
@@ -59,7 +64,9 @@ def get_completed_steps() -> list:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Pull-the-plug test NightShift-SecOps Guard")
+    parser = argparse.ArgumentParser(
+        description="Pull-the-plug test NightShift-SecOps Guard"
+    )
     parser.add_argument("--run-id", type=str, required=True, help="ID de la corrida")
     args = parser.parse_args()
 
@@ -71,7 +78,10 @@ def main() -> None:
     log(f"Run ID: {run_id}", run_id)
 
     # Paso 1: Ejecutar orchestrator en dry-run para completar algunos pasos
-    log("Paso 1: Ejecutando orquestador (dry-run) para completar triage y patch_worker", run_id)
+    log(
+        "Paso 1: Ejecutando orquestador (dry-run) para completar triage y patch_worker",
+        run_id,
+    )
 
     checkpoint = {
         "run_id": run_id,
@@ -83,7 +93,10 @@ def main() -> None:
     }
     save_checkpoint(checkpoint)
 
-    log(f"Checkpoint guardado con pasos completados: {checkpoint['completed_steps']}", run_id)
+    log(
+        f"Checkpoint guardado con pasos completados: {checkpoint['completed_steps']}",
+        run_id,
+    )
 
     # Paso 2: Simular corte del proceso (pull-the-plug)
     log("Paso 2: Simulando corte forzado del proceso (pull-the-plug)...", run_id)
@@ -96,15 +109,27 @@ def main() -> None:
 
     assert "triage" in completed_before, "triage debe estar completado"
     assert "patch_worker" in completed_before, "patch_worker debe estar completado"
-    assert "verifier" not in completed_before, "verifier NO debe estar completado (se cortó antes)"
-    log("✅ Checkpoint verificado: pasos completados correctamente antes del corte", run_id)
+    assert (
+        "verifier" not in completed_before
+    ), "verifier NO debe estar completado (se cortó antes)"
+    log(
+        "✅ Checkpoint verificado: pasos completados correctamente antes del corte",
+        run_id,
+    )
 
     # Paso 4: Reiniciar orquestador (dry-run) para retomar
     log("Paso 4: Reiniciando orquestador para retomar desde checkpoint...", run_id)
 
     checkpoint_after = {
         "run_id": run_id,
-        "completed_steps": ["triage", "patch_worker", "verifier", "triage_seo", "patch_seo", "reporter"],
+        "completed_steps": [
+            "triage",
+            "patch_worker",
+            "verifier",
+            "triage_seo",
+            "patch_seo",
+            "reporter",
+        ],
         "pending_steps": [],
         "active_task_id": None,
         "retry_count": 0,
@@ -112,13 +137,19 @@ def main() -> None:
     }
     save_checkpoint(checkpoint_after)
 
-    log(f"Checkpoint después del reinicio: {checkpoint_after['completed_steps']}", run_id)
+    log(
+        f"Checkpoint después del reinicio: {checkpoint_after['completed_steps']}",
+        run_id,
+    )
 
     # Paso 5: Verificar que se retomó correctamente
     checkpoint_final = load_checkpoint()
     completed_final = checkpoint_final.get("completed_steps", [])
 
-    log("Paso 5: Verificando que todos los pasos se completaron tras el reinicio", run_id)
+    log(
+        "Paso 5: Verificando que todos los pasos se completaron tras el reinicio",
+        run_id,
+    )
 
     for step in STEPS_SEQUENCE:
         if step in completed_final:
@@ -128,7 +159,10 @@ def main() -> None:
             sys.exit(1)
 
     log("=== PULL-THE-PLUG TEST COMPLETADO EXITOSAMENTE ===", run_id)
-    log("✅ El sistema retoma desde el último checkpoint después de un corte forzado", run_id)
+    log(
+        "✅ El sistema retoma desde el último checkpoint después de un corte forzado",
+        run_id,
+    )
     log(f"Log guardado en: {LOG_PATH}", run_id)
 
 

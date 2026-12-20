@@ -27,14 +27,19 @@ def read_log() -> str:
     return ""
 
 
+def _estado_agente(step: str, checkpoint: dict) -> str:
+    completados = checkpoint.get("completed_steps", [])
+    return "✅ Completado" if step in completados else "⏳ Pendiente"
+
+
 def generate_morning_report(checkpoint: dict, log_content: str) -> str:
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     run_id = checkpoint.get("run_id", f"ns-{today}-01")
 
     report = f"""# Morning Report — {today}
 
-**Run ID:** `{run_id}`  
-**Estado:** Completado  
+**Run ID:** `{run_id}`
+**Estado:** Completado
 **Fecha:** {datetime.now(timezone.utc).isoformat()}
 
 ## Resumen Ejecutivo
@@ -48,11 +53,11 @@ def generate_morning_report(checkpoint: dict, log_content: str) -> str:
 
 ## Estado por Agente
 
-- **Triage de Seguridad:** {'✅ Completado' if 'triage' in checkpoint.get('completed_steps', []) else '⏳ Pendiente'}
-- **Patch Worker Seguridad:** {'✅ Completado' if 'patch_worker' in checkpoint.get('completed_steps', []) else '⏳ Pendiente'}
-- **Quality Gate Seguridad:** {'✅ Completado' if 'verifier' in checkpoint.get('completed_steps', []) else '⏳ Pendiente'}
-- **Triage SEO:** {'✅ Completado' if 'triage_seo' in checkpoint.get('completed_steps', []) else '⏳ Pendiente'}
-- **Patch SEO:** {'✅ Completado' if 'patch_seo' in checkpoint.get('completed_steps', []) else '⏳ Pendiente'}
+- **Triage de Seguridad:** {_estado_agente('triage', checkpoint)}
+- **Patch Worker Seguridad:** {_estado_agente('patch_worker', checkpoint)}
+- **Quality Gate Seguridad:** {_estado_agente('verifier', checkpoint)}
+- **Triage SEO:** {_estado_agente('triage_seo', checkpoint)}
+- **Patch SEO:** {_estado_agente('patch_seo', checkpoint)}
 - **Morning Brief:** ✅ Completado
 
 ## Extracto del Log

@@ -13,7 +13,7 @@ import json
 import subprocess
 import sys
 import time
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone
 from pathlib import Path
 
 CHECKPOINT_PATH = Path("state/checkpoint.json")
@@ -21,12 +21,42 @@ LOG_PATH = Path("runs/night-shift.log")
 
 # Pasos del agente con duración simulada (en segundos reales entre pasos)
 AGENT_STEPS = [
-    {"name": "triage_security", "script": "triage_security.py", "step": "triage", "wait_seconds": 30},
-    {"name": "patch_worker_security", "script": "patch_worker_security.py", "step": "patch_worker", "wait_seconds": 45},
-    {"name": "quality_gate_security", "script": "quality_gate_security.py", "step": "verifier", "wait_seconds": 60},
-    {"name": "triage_seo", "script": "triage_seo.py", "step": "triage_seo", "wait_seconds": 30},
-    {"name": "patch_seo", "script": "patch_seo.py", "step": "patch_seo", "wait_seconds": 45},
-    {"name": "morning_brief", "script": "morning_brief.py", "step": "reporter", "wait_seconds": 0},
+    {
+        "name": "triage_security",
+        "script": "triage_security.py",
+        "step": "triage",
+        "wait_seconds": 30,
+    },
+    {
+        "name": "patch_worker_security",
+        "script": "patch_worker_security.py",
+        "step": "patch_worker",
+        "wait_seconds": 45,
+    },
+    {
+        "name": "quality_gate_security",
+        "script": "quality_gate_security.py",
+        "step": "verifier",
+        "wait_seconds": 60,
+    },
+    {
+        "name": "triage_seo",
+        "script": "triage_seo.py",
+        "step": "triage_seo",
+        "wait_seconds": 30,
+    },
+    {
+        "name": "patch_seo",
+        "script": "patch_seo.py",
+        "step": "patch_seo",
+        "wait_seconds": 45,
+    },
+    {
+        "name": "morning_brief",
+        "script": "morning_brief.py",
+        "step": "reporter",
+        "wait_seconds": 0,
+    },
 ]
 
 
@@ -94,10 +124,18 @@ def run_agent(script_name: str, step_name: str, run_id: str) -> bool:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Corrida desatendida NightShift-SecOps Guard")
+    parser = argparse.ArgumentParser(
+        description="Corrida desatendida NightShift-SecOps Guard"
+    )
     parser.add_argument("--run-id", type=str, required=True, help="ID de la corrida")
-    parser.add_argument("--hours", type=int, default=6, help="Horas de duración simulada")
-    parser.add_argument("--dry-run", action="store_true", help="Solo simular, no ejecutar agentes reales")
+    parser.add_argument(
+        "--hours", type=int, default=6, help="Horas de duración simulada"
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Solo simular, no ejecutar agentes reales",
+    )
     args = parser.parse_args()
 
     run_id = args.run_id

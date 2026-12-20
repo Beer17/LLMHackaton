@@ -19,8 +19,16 @@ AGENTS_DIR = Path("agents")
 
 AGENT_SEQUENCE = [
     {"name": "triage_security", "script": "triage_security.py", "step": "triage"},
-    {"name": "patch_worker_security", "script": "patch_worker_security.py", "step": "patch_worker"},
-    {"name": "quality_gate_security", "script": "quality_gate_security.py", "step": "verifier"},
+    {
+        "name": "patch_worker_security",
+        "script": "patch_worker_security.py",
+        "step": "patch_worker",
+    },
+    {
+        "name": "quality_gate_security",
+        "script": "quality_gate_security.py",
+        "step": "verifier",
+    },
     {"name": "triage_seo", "script": "triage_seo.py", "step": "triage_seo"},
     {"name": "patch_seo", "script": "patch_seo.py", "step": "patch_seo"},
     {"name": "morning_brief", "script": "morning_brief.py", "step": "reporter"},
@@ -63,12 +71,17 @@ def reset_for_new_run(run_id: str) -> dict:
     return checkpoint
 
 
-def run_agent(script_name: str, step_name: str, run_id: str, max_retries: int = 3) -> bool:
+def run_agent(
+    script_name: str, step_name: str, run_id: str, max_retries: int = 3
+) -> bool:
     script_path = AGENTS_DIR / script_name
 
     # Validar que el script existe antes de ejecutar
     if not script_path.exists():
-        log(f"Agente {script_name} no encontrado en {script_path}. Saltando paso {step_name}.", run_id)
+        log(
+            f"Agente {script_name} no encontrado en {script_path}. Saltando paso {step_name}.",
+            run_id,
+        )
         return False
 
     log(f"Iniciando agente: {script_name} (paso: {step_name})", run_id)
@@ -83,21 +96,30 @@ def run_agent(script_name: str, step_name: str, run_id: str, max_retries: int = 
             )
 
             if result.returncode == 0:
-                log(f"Agente {script_name} completado (intento {attempt}/{max_retries})", run_id)
+                log(
+                    f"Agente {script_name} completado (intento {attempt}/{max_retries})",
+                    run_id,
+                )
                 if result.stdout:
                     for line in result.stdout.strip().splitlines():
                         log(f"  {script_name}: {line}", run_id)
                 return True
             else:
-                log(f"Agente {script_name} falló (intento {attempt}/{max_retries}): {result.stderr.strip()}", run_id)
+                log(
+                    f"Agente {script_name} falló (intento {attempt}/{max_retries}): {result.stderr.strip()}",
+                    run_id,
+                )
 
         except subprocess.TimeoutExpired:
-            log(f"Agente {script_name} timeout (intento {attempt}/{max_retries})", run_id)
+            log(
+                f"Agente {script_name} timeout (intento {attempt}/{max_retries})",
+                run_id,
+            )
         except Exception as e:
             log(f"Agente {script_name} error inesperado: {e}", run_id)
 
         if attempt < max_retries:
-            time.sleep(2 ** attempt)
+            time.sleep(2**attempt)
 
     log(f"Agente {script_name} falló tras {max_retries} intentos", run_id)
     return False
@@ -105,8 +127,14 @@ def run_agent(script_name: str, step_name: str, run_id: str, max_retries: int = 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Orquestador NightShift-SecOps Guard")
-    parser.add_argument("--run-id", type=str, help="ID de la corrida (ej. ns-2026-12-18-01)")
-    parser.add_argument("--dry-run", action="store_true", help="Simular ejecución sin correr agentes reales")
+    parser.add_argument(
+        "--run-id", type=str, help="ID de la corrida (ej. ns-2026-12-18-01)"
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Simular ejecución sin correr agentes reales",
+    )
     args = parser.parse_args()
 
     run_id = args.run_id or f"ns-{datetime.now(timezone.utc).strftime('%Y-%m-%d')}-01"

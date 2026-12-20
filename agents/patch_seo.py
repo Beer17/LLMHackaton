@@ -61,7 +61,9 @@ def main() -> None:
         return
 
     if not TASK_SPEC_PATH.exists():
-        print("[patch_seo] No se encontró task_spec_seo.json. Ejecutar triage_seo primero.")
+        print(
+            "[patch_seo] No se encontró task_spec_seo.json. Ejecutar triage_seo primero."
+        )
         return
 
     task_spec = load_task_spec()
@@ -73,7 +75,9 @@ def main() -> None:
     checkpoint["completed_steps"].append("patch_seo")
     save_checkpoint(checkpoint)
 
-    print(f"[patch_seo] Parche SEO generado: {task_spec['task_id']} -> state/patch_result_seo.json")
+    print(
+        f"[patch_seo] Parche SEO generado: {task_spec['task_id']} -> state/patch_result_seo.json"
+    )
 
 
 if __name__ == "__main__":

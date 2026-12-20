@@ -53,7 +53,9 @@ def main() -> None:
         return
 
     if not PATCH_RESULT_PATH.exists():
-        print("[quality_gate_security] No se encontró patch_result.json. Ejecutar patch_worker primero.")
+        print(
+            "[quality_gate_security] No se encontró patch_result.json. Ejecutar patch_worker primero."
+        )
         return
 
     patch_result = load_patch_result()
@@ -65,7 +67,9 @@ def main() -> None:
     checkpoint["completed_steps"].append("verifier")
     shared_save_checkpoint(checkpoint)
 
-    print(f"[quality_gate_security] Gate evaluado: {patch_result['task_id']} -> state/gate_result.json")
+    print(
+        f"[quality_gate_security] Gate evaluado: {patch_result['task_id']} -> state/gate_result.json"
+    )
 
 
 if __name__ == "__main__":

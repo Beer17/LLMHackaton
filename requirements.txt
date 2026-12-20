@@ -8,7 +8,8 @@
 # tirion-cli>=1.0.0  # Descomentar cuando esté disponible públicamente
 
 # SonarQube - Análisis estático
-sonar-scanner-cli>=1.0.0
+# sonar-scanner-cli se instala por separado (no está en PyPI)
+# Descargar desde: https://docs.sonarsource.com/sonarqube/latest/analyzing-source-code/scanners/sonarscanner/
 
 # Utilidades generales
 python-dotenv>=1.0.0

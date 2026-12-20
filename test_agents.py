@@ -20,7 +20,14 @@ def test_checkpoint_structure():
     with open(checkpoint_path, "r", encoding="utf-8") as f:
         checkpoint = json.load(f)
 
-    required_keys = ["run_id", "completed_steps", "pending_steps", "active_task_id", "retry_count", "updated_at"]
+    required_keys = [
+        "run_id",
+        "completed_steps",
+        "pending_steps",
+        "active_task_id",
+        "retry_count",
+        "updated_at",
+    ]
     for key in required_keys:
         assert key in checkpoint, f"Clave faltante en checkpoint: {key}"
 
@@ -70,8 +77,12 @@ def test_gitignore_ignores_secrets():
         content = f.read()
 
     assert ".env" in content, ".gitignore debe ignorar .env"
-    assert "state/checkpoint.json" in content or "state/" in content, ".gitignore debe ignorar state/"
-    assert "runs/" in content or "runs/*.log" in content, ".gitignore debe ignorar runs/"
+    assert (
+        "state/checkpoint.json" in content or "state/" in content
+    ), ".gitignore debe ignorar state/"
+    assert (
+        "runs/" in content or "runs/*.log" in content
+    ), ".gitignore debe ignorar runs/"
 
 
 if __name__ == "__main__":

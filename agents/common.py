@@ -5,7 +5,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-
 CHECKPOINT_PATH = Path("state/checkpoint.json")
 
 
