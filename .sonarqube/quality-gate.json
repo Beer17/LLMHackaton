@@ -1,0 +1,68 @@
+{
+  "name": "NightShift Security Gate",
+  "description": "Quality gate para el proyecto NightShift-SecOps Guard. Bloquea si hay nuevas vulnerabilidades o bugs.",
+  "conditions": [
+    {
+      "metric": "new_vulnerabilities",
+      "operator": "GT",
+      "value": "0",
+      "error": "Se detectaron nuevas vulnerabilidades de seguridad"
+    },
+    {
+      "metric": "new_bugs",
+      "operator": "GT",
+      "value": "0",
+      "error": "Se detectaron nuevos bugs en el código"
+    },
+    {
+      "metric": "new_code_smells",
+      "operator": "GT",
+      "value": "3",
+      "error": "Se excedió el límite de code smells nuevos (máximo 3)"
+    },
+    {
+      "metric": "coverage",
+      "operator": "LT",
+      "value": "80",
+      "error": "Cobertura menor al 80% en código nuevo"
+    },
+    {
+      "metric": "security_hotspots",
+      "operator": "GT",
+      "value": "0",
+      "error": "Se detectaron security hotspots sin revisar"
+    }
+  ],
+  "rules": {
+    "block_on_new_vulnerabilities": true,
+    "block_on_new_bugs": true,
+    "max_new_code_smells": 3,
+    "min_coverage_on_new_code": 80,
+    "block_on_security_hotspots": true
+  },
+  "applies_to": [
+    "agents/",
+    "orchestrator.py",
+    "scripts/run_night_shift.py",
+    "scripts/pull_the_plug_test.py",
+    "test_agents.py"
+  ],
+  "excludes": [
+    "node_modules/**",
+    "venv/**",
+    ".venv/**",
+    "__pycache__/**",
+    "dist/**",
+    "build/**",
+    "video-demo/**",
+    "integrations/**",
+    "docs/**",
+    ".github/**",
+    ".omega/**",
+    "*.example",
+    "*.example.json",
+    "*.example.yaml",
+    "*.example.yml",
+    "package-lock.json"
+  ]
+}

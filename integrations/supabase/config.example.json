@@ -1,0 +1,28 @@
+{
+  "name": "Supabase",
+  "description": "Base de datos y autenticación para NightShift-SecOps Guard",
+  "fields": [
+    "SUPABASE_URL",
+    "SUPABASE_ANON_KEY",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_DB_PASSWORD",
+    "SUPABASE_PROJECT_REF"
+  ],
+  "setup_steps": [
+    "1. Crear cuenta en https://supabase.com",
+    "2. Crear un nuevo proyecto en Supabase",
+    "3. Obtener URL y claves desde Project Settings > API",
+    "4. Agregar las variables a .env (ver .env.example)",
+    "5. Ejecutar las migraciones SQL en el SQL Editor de Supabase",
+    "6. Configurar Row Level Security (RLS) en las tablas creadas"
+  ],
+  "tables": [
+    "checkpoints",
+    "agent_runs",
+    "task_specs",
+    "patch_results",
+    "gate_results",
+    "morning_reports"
+  ],
+  "sql_editor_file": "docs/supabase-sqleditor-info.md"
+}
