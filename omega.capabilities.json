@@ -3,7 +3,7 @@
   "metadata": {
     "source": "omega init",
     "agentId": "nightshift-secops-guard",
-    "note": "Generated declarations for the capabilities this spec references. The tools are STUBS: they return a receipt marked stubbed/replaceBeforeProduction, never real work. Implement them in tools.ts (the SDK path, `pnpm start`) and delete the matching entry here before release."
+    "note": "Reviewed local capability declarations. External ticket creation and risky actions require separate approval and an explicit connector."
   },
   "tools": [
     {
@@ -11,7 +11,30 @@
       "description": "Create a reviewable approval request before external action.",
       "inputSchema": {
         "type": "object",
-        "additionalProperties": true
+        "properties": {
+          "action": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Action requiring approval."
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Reason approval is needed."
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Review evidence references."
+          }
+        },
+        "required": [
+          "action",
+          "reason"
+        ],
+        "additionalProperties": false
       },
       "annotations": {
         "title": "Approval Request",
@@ -21,7 +44,7 @@
         "risk": "high",
         "approval": {
           "mode": "always",
-          "reason": "Generated approval or handoff tool stub must be reviewed before external action."
+          "reason": "External action requires explicit human approval."
         },
         "evidence": {
           "required": true,
@@ -33,19 +56,35 @@
         },
         "provenance": {
           "kind": "local",
-          "source": "omega init"
+          "source": "reviewed"
         }
       },
       "result": {
-        "scaffoldStatus": "approval_required"
+        "status": "pending_review"
       }
     },
     {
       "name": "search_docs",
-      "description": "Search reviewed documentation.",
+      "description": "Search reviewed local documentation.",
       "inputSchema": {
         "type": "object",
-        "additionalProperties": true
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Text to find in local docs."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "description": "Maximum results."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
       },
       "annotations": {
         "title": "Search Docs",
@@ -55,7 +94,7 @@
         "risk": "low",
         "approval": {
           "mode": "never",
-          "reason": "Generated read-only scaffold tool."
+          "reason": "Read-only local documentation search."
         },
         "evidence": {
           "required": true,
@@ -67,19 +106,42 @@
         },
         "provenance": {
           "kind": "local",
-          "source": "omega init"
+          "source": "reviewed"
         }
       },
       "result": {
-        "scaffoldStatus": "stubbed"
+        "matches": []
       }
     },
     {
       "name": "create_ticket",
-      "description": "Draft or create a support ticket after approval policy is satisfied.",
+      "description": "Draft a support ticket without creating an external side effect.",
       "inputSchema": {
         "type": "object",
-        "additionalProperties": true
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Ticket title."
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Incident summary."
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Supporting evidence references."
+          }
+        },
+        "required": [
+          "title",
+          "summary"
+        ],
+        "additionalProperties": false
       },
       "annotations": {
         "title": "Create Ticket",
@@ -89,7 +151,7 @@
         "risk": "low",
         "approval": {
           "mode": "never",
-          "reason": "Generated read-only scaffold tool."
+          "reason": "Local draft only; no external ticket is created."
         },
         "evidence": {
           "required": true,
@@ -101,23 +163,23 @@
         },
         "provenance": {
           "kind": "local",
-          "source": "omega init"
+          "source": "reviewed"
         }
       },
       "result": {
-        "scaffoldStatus": "stubbed"
+        "status": "draft"
       }
     }
   ],
   "skills": [
     {
       "name": "approval-aware-execution",
-      "version": "0.0.0-omega-init",
-      "description": "Generated scaffold skill for approval-aware-execution. Replace with a reviewed manifest before release.",
-      "instructions": "Treat \"approval-aware-execution\" as capability intent generated from the project brief, not as reviewed policy. When the task calls for approval aware execution, plan the step explicitly, use only the tools this agent declares, and cite the evidence each returns. Replace this generated manifest with a reviewed one before release.",
+      "version": "1.0.0",
+      "description": "Require review and explicit approval before external or policy-sensitive actions.",
+      "instructions": "Convert requests into explicit plans, cite local evidence, use only declared tools, and create approval requests before risky or external actions. Do not claim that an external action or ticket was completed when only a local draft or pending approval exists.",
       "metadata": {
-        "source": "omega init",
-        "preview": true
+        "source": "reviewed",
+        "preview": false
       }
     }
   ]

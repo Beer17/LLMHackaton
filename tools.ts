@@ -5,20 +5,16 @@ import {
   type ToolAnnotations,
   type ToolExecutionContext
 } from "@future-agi/omega-core";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 
-const scaffoldToolInput = jsonObjectSchema({}, {
-  additionalProperties: true,
-  description: "Scaffolded tool input. Replace with a stricter schema before production."
-});
+type Risk = "high" | "low";
+type ApprovalMode = "always" | "never";
 
-type ScaffoldStatus = "approval_required" | "stubbed";
-type ScaffoldRisk = "high" | "low";
-type ScaffoldApprovalMode = "always" | "never";
-
-function scaffoldAnnotations(
+function annotations(
   title: string,
-  risk: ScaffoldRisk,
-  approvalMode: ScaffoldApprovalMode,
+  risk: Risk,
+  approvalMode: ApprovalMode,
   approvalReason: string
 ): ToolAnnotations {
   return {
@@ -38,80 +34,136 @@ function scaffoldAnnotations(
     },
     provenance: {
       kind: "local",
-      source: "omega init"
+      source: "reviewed"
     }
   };
 }
 
-async function learnScaffoldUse(
+async function recordUse(
   name: string,
   context: ToolExecutionContext
 ): Promise<void> {
   await context.learn({
     kind: "tool_success",
-    content: `${name} scaffold tool returned placeholder evidence. Replace it with a real implementation before production.`,
-    confidence: 0.7,
+    content: `${name} returned reviewed local evidence.`,
+    confidence: 0.9,
     source: name,
-    tags: ["omega-init", "tool-stub", name]
+    tags: ["nightshift-secops", name]
   });
 }
 
-function scaffoldExecute(name: string, status: ScaffoldStatus) {
-  return async (input: JsonObject, context: ToolExecutionContext): Promise<JsonObject> => {
-    await learnScaffoldUse(name, context);
-    return scaffoldToolResult(name, input, status);
-  };
-}
+const approvalRequestInput = jsonObjectSchema({
+  action: { type: "string", minLength: 1, description: "Action requiring approval." },
+  reason: { type: "string", minLength: 1, description: "Reason approval is needed." },
+  evidence: { type: "array", items: { type: "string" }, description: "Review evidence references." }
+}, { required: ["action", "reason"] });
 
-export const scaffoldTools = [
+export const agentTools = [
   tool({
     name: "approval_request",
     description: "Create a reviewable approval request before external action.",
-    inputSchema: scaffoldToolInput,
-    annotations: scaffoldAnnotations(
+    inputSchema: approvalRequestInput,
+    annotations: annotations(
       "Approval Request",
       "high",
       "always",
-      "Generated approval or handoff tool stub must be reviewed before external action."
+      "External action requires explicit human approval."
     ),
-    execute: scaffoldExecute("approval_request", "approval_required")
+    async execute(input: JsonObject, context: ToolExecutionContext): Promise<JsonObject> {
+      await recordUse("approval_request", context);
+      return {
+        status: "pending_review",
+        action: input.action,
+        reason: input.reason,
+        evidence: input.evidence ?? [],
+        next: "Do not execute the requested action until a human explicitly approves it."
+      };
+    }
   }),
   tool({
     name: "search_docs",
-    description: "Search reviewed documentation.",
-    inputSchema: scaffoldToolInput,
-    annotations: scaffoldAnnotations(
+    description: "Search reviewed local documentation.",
+    inputSchema: jsonObjectSchema({
+      query: { type: "string", minLength: 1, description: "Text to find in local docs." },
+      limit: { type: "integer", minimum: 1, maximum: 50, description: "Maximum results." }
+    }, { required: ["query"] }),
+    annotations: annotations(
       "Search Docs",
       "low",
       "never",
-      "Generated read-only scaffold tool."
+      "Read-only local documentation search."
     ),
-    execute: scaffoldExecute("search_docs", "stubbed")
+    async execute(input: JsonObject, context: ToolExecutionContext): Promise<JsonObject> {
+      await recordUse("search_docs", context);
+      const query = String(input.query).toLowerCase();
+      const limit = typeof input.limit === "number" ? input.limit : 10;
+      const matches: Array<{ path: string; lines: string[] }> = [];
+      const roots = ["README.md", "README.omega.md", "docs"];
+
+      const visit = (path: string) => {
+        const entries = readdirSync(path, { withFileTypes: true });
+        for (const entry of entries) {
+          if (entry.name.startsWith(".") || entry.name === "node_modules" || entry.name === ".venv") continue;
+          const child = join(path, entry.name);
+          if (entry.isDirectory()) {
+            visit(child);
+          } else if (/\.(md|txt|json|yaml|yml)$/.test(entry.name)) {
+            const content = readFileSync(child, "utf8");
+            if (content.toLowerCase().includes(query)) {
+              const lines = content.split(/\r?\n/).filter((line) => line.toLowerCase().includes(query)).slice(0, 5);
+              matches.push({ path: relative(".", child), lines });
+            }
+          }
+        }
+      };
+
+      for (const root of roots) {
+        try {
+          const stat = readdirSync(root, { withFileTypes: true });
+          if (stat) visit(root);
+        } catch {
+          if (root.endsWith(".md")) {
+            try {
+              const content = readFileSync(root, "utf8");
+              if (content.toLowerCase().includes(query)) {
+                matches.push({
+                  path: root,
+                  lines: content.split(/\r?\n/).filter((line) => line.toLowerCase().includes(query)).slice(0, 5)
+                });
+              }
+            } catch {
+              // Ignore files outside the local documentation roots.
+            }
+          }
+        }
+      }
+
+      return { query: input.query, matches: matches.slice(0, limit) };
+    }
   }),
   tool({
     name: "create_ticket",
-    description: "Draft or create a support ticket after approval policy is satisfied.",
-    inputSchema: scaffoldToolInput,
-    annotations: scaffoldAnnotations(
+    description: "Draft a support ticket without creating an external side effect.",
+    inputSchema: jsonObjectSchema({
+      title: { type: "string", minLength: 1, description: "Ticket title." },
+      summary: { type: "string", minLength: 1, description: "Incident summary." },
+      evidence: { type: "array", items: { type: "string" }, description: "Supporting evidence references." }
+    }, { required: ["title", "summary"] }),
+    annotations: annotations(
       "Create Ticket",
       "low",
       "never",
-      "Generated read-only scaffold tool."
+      "Local draft only; no external ticket is created."
     ),
-    execute: scaffoldExecute("create_ticket", "stubbed")
+    async execute(input: JsonObject, context: ToolExecutionContext): Promise<JsonObject> {
+      await recordUse("create_ticket", context);
+      return {
+        status: "draft",
+        title: input.title,
+        summary: input.summary,
+        evidence: input.evidence ?? [],
+        next: "Review and submit externally only after approval."
+      };
+    }
   })
 ];
-
-function scaffoldToolResult(name: string, input: JsonObject, status: string): JsonObject {
-  return {
-    tool: name,
-    status,
-    input,
-    evidence: {
-      source: "omega-init-scaffold",
-      checkedAt: new Date().toISOString(),
-      replaceBeforeProduction: true
-    },
-    next: "Replace this generated stub with a real connector or local tool implementation, then run eval and framework checks."
-  };
-}
