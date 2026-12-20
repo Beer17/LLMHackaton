@@ -42,6 +42,8 @@ jobs:
       - name: Verify SonarCloud credentials
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION || 'Beer17' }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY || 'Beer17_LLMHackaton' }}
         run: |
           if [ -z "$SONAR_TOKEN" ]; then
             echo "::error::SONAR_TOKEN secret is missing. Add a SonarCloud token in GitHub Settings > Secrets and variables > Actions."
@@ -61,9 +63,20 @@ jobs:
             exit 1
           fi
 
-          project_status=$(curl --silent --output /tmp/sonar-project.json --write-out '%{http_code}' --user "$SONAR_TOKEN:" "https://sonarcloud.io/api/components/show?component=Beer17_LLMHackaton&organization=Beer17")
+          project_status=$(curl --silent --output /tmp/sonar-project.json --write-out '%{http_code}' --user "$SONAR_TOKEN:" "https://sonarcloud.io/api/components/show?component=${SONAR_PROJECT_KEY}&organization=${SONAR_ORGANIZATION}")
           if [ "$project_status" != "200" ]; then
-            echo "::error::SonarCloud project Beer17_LLMHackaton is not accessible (HTTP $project_status). Check project visibility, organization, and token permissions."
+            echo "::error::SonarCloud project ${SONAR_PROJECT_KEY} is not accessible in organization ${SONAR_ORGANIZATION} (HTTP $project_status). Check the project key, organization key, project visibility, and token permissions."
+            exit 1
+          fi
+
+          project_search_status=$(curl --silent --output /tmp/sonar-project-search.json --write-out '%{http_code}' --user "$SONAR_TOKEN:" "https://sonarcloud.io/api/projects/search?organization=${SONAR_ORGANIZATION}&projects=${SONAR_PROJECT_KEY}")
+          if [ "$project_search_status" != "200" ]; then
+            echo "::error::SonarCloud rejected an authenticated project lookup (HTTP $project_search_status). The token may not have Execute Analysis permission or the organization may be wrong."
+            exit 1
+          fi
+
+          if ! grep -Eq "\"key\"[[:space:]]*:[[:space:]]*\"${SONAR_PROJECT_KEY}\"" /tmp/sonar-project-search.json; then
+            echo "::error::SonarCloud did not find project ${SONAR_PROJECT_KEY} in organization ${SONAR_ORGANIZATION}. Configure SONAR_PROJECT_KEY and SONAR_ORGANIZATION repository variables."
             exit 1
           fi
 
@@ -74,5 +87,10 @@ jobs:
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: https://sonarcloud.io
+          SONAR_ORGANIZATION: ${{ vars.SONAR_ORGANIZATION || 'Beer17' }}
+          SONAR_PROJECT_KEY: ${{ vars.SONAR_PROJECT_KEY || 'Beer17_LLMHackaton' }}
         with:
-          args: -Dsonar.qualitygate.wait=true
+          args: >
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION || 'Beer17' }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY || 'Beer17_LLMHackaton' }}
+            -Dsonar.qualitygate.wait=true

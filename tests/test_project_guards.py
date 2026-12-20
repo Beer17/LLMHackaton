@@ -82,6 +82,16 @@ def test_sonar_properties_configuration():
         assert excluded in content
 
 
+def test_sonar_workflow_validates_authenticated_project():
+    content = (ROOT / ".github" / "workflows" / "sonar.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "SONAR_PROJECT_KEY" in content
+    assert "SONAR_ORGANIZATION" in content
+    assert "api/projects/search" in content
+    assert "sonar.qualitygate.wait=true" in content
+
+
 def test_no_hardcoded_secrets_in_sources():
     secret_patterns = (
         re.compile(r"sk-[A-Za-z0-9]{10,}"),
