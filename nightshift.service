@@ -1,0 +1,26 @@
+[Unit]
+Description=NightShift-SecOps Guard - Corrida nocturna controlada por OMEGA
+After=network.target ollama.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=/home/miguelbeer/Documentos/systeembeer/LLMHackaton/LLMHackaton
+ExecStart=/usr/bin/python3 main.py --run-id ns-%i-%Y-%m-%d-01 --min-hours 6 --unattended
+Restart=on-failure
+RestartSec=30
+Environment=PYTHONUNBUFFERED=1
+EnvironmentFile=-/home/miguelbeer/Documentos/systeembeer/LLMHackaton/LLMHackaton/.env
+
+# Límites de seguridad para corrida desatendida
+NoNewPrivileges=true
+ProtectSystem=full
+ReadWritePaths=/home/miguelbeer/Documentos/systeembeer/LLMHackaton/LLMHackaton/state /home/miguelbeer/Documentos/systeembeer/LLMHackaton/LLMHackaton/runs
+
+# Logs al journal de systemd (y a runs/night-shift.log)
+StandardOutput=append:/home/miguelbeer/Documentos/systeembeer/LLMHackaton/LLMHackaton/runs/night-shift.log
+StandardError=append:/home/miguelbeer/Documentos/systeembeer/LLMHackaton/LLMHackaton/runs/night-shift.log
+
+[Install]
+WantedBy=multi-user.timer

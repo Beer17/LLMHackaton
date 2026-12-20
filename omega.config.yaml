@@ -1,0 +1,113 @@
+# NightShift-SecOps Guard — Configuración de Omega (Future AGI)
+# Omega es la capa de orquestación y control ("cerebro / director de turno")
+# que envuelve todo el proyecto y ejecuta las tareas en segundo plano.
+#
+# Aplica las Recetas 45 y 46: triage desk with handoffs + planner/solver/verifier team.
+
+# ============================================
+# Equipo NightShift (Receta 46: planner/solver/verifier team)
+# ============================================
+team:
+  name: nightshift-secops-guard
+  mode: unattended          # corrida desatendida 6+ horas
+  min_runtime_hours: 6      # mínimo 6 horas de actividad nocturna
+  timezone: UTC
+  max_retries_per_agent: 3
+  retry_backoff_seconds: 5
+
+  # Secuencia del equipo: Planner → Solver → Verifier → Reporter
+  sequence:
+    - role: planner
+      agent: triage
+      recipe: "45"          # triage desk with handoffs
+    - role: solver
+      agent: patch_worker
+      recipe: "52"          # run coding agent CLI as supervised worker (Tirion)
+    - role: verifier
+      agent: verifier
+      mcp: sonarqube
+    - role: reporter
+      agent: reporter
+
+# ============================================
+# Handoffs entre agentes (Receta 45)
+# ============================================
+handoffs:
+  triage -> patch_worker:
+    condition: "task_spec.json existe y tiene tareas pendientes"
+    payload: "state/task_spec.json o state/task_spec_seo.json"
+  patch_worker -> verifier:
+    condition: "patch_result.json generado exitosamente"
+    payload: "state/patch_result.json o state/patch_result_seo.json"
+  verifier -> reporter:
+    condition: "gate_result.json existe (PASSED o FAILED)"
+    payload: "state/gate_result.json o state/gate_result_seo.json"
+
+# ============================================
+# Conexión a Omega (Future AGI)
+# ============================================
+omega:
+  backend: ollama              # o "remote" si usas API de Future AGI
+  model: qwen3:1.7b            # modelo local conectado a Omega
+  ollama_host: http://localhost:11434
+  api_key: "${OMEGA_API_KEY}"
+  api_url: "${OMEGA_API_URL}"
+  timeout_seconds: 120
+  max_retries: 3
+
+# ============================================
+# Conexión a Tirion (Sonar) — Solver supervisado (Receta 52)
+# ============================================
+tirion:
+  cli_path: "$HOME/.local/bin/tirion"
+  mode: headless
+  mcp_endpoint: http://localhost:3001/mcp
+  cli_token: "${TIRION_CLI_TOKEN}"
+  timeout_seconds: 300
+  max_lines_changed: 40
+  allow_new_deps: false
+  isolated_branch: true
+  branch_prefix: "nightshift/"
+
+# ============================================
+# Conexión a SonarQube Cloud / MCP — Verifier
+# ============================================
+sonarqube:
+  cloud_url: https://sonarcloud.io
+  organization: Beer17
+  project_key: Beer17_LLMHackaton
+  mcp_endpoint: http://localhost:3000/mcp
+  token: "${SONAR_TOKEN}"
+  quality_gate: "NightShift Security Gate"
+  block_on_new_vulnerabilities: true
+  block_on_new_bugs: true
+  max_new_code_smells: 3
+  min_coverage_on_new_code: 80
+
+# ============================================
+# Persistencia y Pull-the-Plug Test (Recetas 39, 06, 07)
+# ============================================
+persistence:
+  checkpoint_path: state/checkpoint.json
+  log_path: runs/night-shift.log
+  save_after_each_step: true
+  resume_on_restart: true
+  pull_the_plug_test_enabled: true
+
+# ============================================
+# Programación nocturna (Receta 41)
+# ============================================
+schedule:
+  enabled: true
+  cron: "0 22 * * *"          # todas las noches a las 22:00 UTC
+  duration_hours: 6           # mínima de 6 horas
+  auto_start: true
+
+# ============================================
+# Supabase — Persistencia de estado en la nube
+# ============================================
+supabase:
+  url: "${SUPABASE_URL}"
+  anon_key: "${SUPABASE_ANON_KEY}"
+  service_role_key: "${SUPABASE_SERVICE_ROLE_KEY}"
+  enabled: true
