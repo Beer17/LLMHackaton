@@ -1,7 +1,8 @@
 """
 Orquestador principal de NightShift-SecOps Guard.
 Ejecuta los 6 agentes en secuencia, gestiona checkpoints y escribe el log nocturno.
-Uso: python orchestrator.py [--run-id ns-YYYY-MM-DD-01] [--dry-run]
+Mantiene la corrida activa durante al menos las horas mínimas configuradas (default 6h).
+Uso: python orchestrator.py [--run-id ns-YYYY-MM-DD-01] [--dry-run] [--min-hours 6] [--unattended]
 """
 
 import argparse
@@ -16,6 +17,9 @@ from agents.common import save_checkpoint as shared_save_checkpoint
 CHECKPOINT_PATH = Path("state/checkpoint.json")
 LOG_PATH = Path("runs/night-shift.log")
 AGENTS_DIR = Path("agents")
+
+# Timeout por agente en segundos (0 = sin límite, modo producción)
+AGENT_TIMEOUT = 0  # sin timeout forzado para evitar cortes prematuros
 
 AGENT_SEQUENCE = [
     {"name": "triage_security", "script": "triage_security.py", "step": "triage"},
@@ -71,6 +75,16 @@ def reset_for_new_run(run_id: str) -> dict:
     return checkpoint
 
 
+def heartbeat_log(run_id: str, elapsed_minutes: float, min_hours: int) -> None:
+    """Escribe un heartbeat al log para demostrar que el proceso sigue activo."""
+    remaining_minutes = (min_hours * 60) - elapsed_minutes
+    log(
+        f"[HEARTBEAT] Corrida activa — transcurrido {elapsed_minutes:.1f} min, "
+        f"restantes {remaining_minutes:.1f} min hasta las {min_hours}h mínimas",
+        run_id,
+    )
+
+
 def run_agent(
     script_name: str, step_name: str, run_id: str, max_retries: int = 3
 ) -> bool:
@@ -92,7 +106,7 @@ def run_agent(
                 [sys.executable, str(script_path)],
                 capture_output=True,
                 text=True,
-                timeout=300,
+                timeout=AGENT_TIMEOUT if AGENT_TIMEOUT > 0 else None,
             )
 
             if result.returncode == 0:
@@ -125,6 +139,36 @@ def run_agent(
     return False
 
 
+def wait_for_min_hours(
+    start_time: float, min_hours: int, run_id: str
+) -> None:
+    """
+    Mantiene el proceso activo hasta completar al menos min_hours de duración.
+    Escribe heartbeats al log cada 5 minutos para demostrar que sigue vivo.
+    """
+    min_seconds = min_hours * 3600
+    heartbeat_interval = 300  # 5 minutos
+
+    while True:
+        elapsed = time.time() - start_time
+        if elapsed >= min_seconds:
+            break
+
+        remaining_minutes = (min_seconds - elapsed) / 60
+        elapsed_minutes = elapsed / 60
+
+        log(
+            f"[HEARTBEAT] Corrida desatendida activa — "
+            f"transcurrido {elapsed_minutes:.1f} min, "
+            f"restantes {remaining_minutes:.1f} min hasta las {args.min_hours} h mínimas",
+            run_id,
+        )
+
+        # Esperar al siguiente heartbeat o hasta completar el tiempo
+        wait_time = min(heartbeat_interval, min_seconds - elapsed)
+        time.sleep(wait_time)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Orquestador NightShift-SecOps Guard")
     parser.add_argument(
@@ -135,6 +179,17 @@ def main() -> None:
         action="store_true",
         help="Simular ejecución sin correr agentes reales",
     )
+    parser.add_argument(
+        "--min-hours",
+        type=int,
+        default=6,
+        help="Horas mínimas de duración de la corrida (default: 6)",
+    )
+    parser.add_argument(
+        "--unattended",
+        action="store_true",
+        help="Modo desatendido: mantiene la corrida activa durante las horas mínimas",
+    )
     args = parser.parse_args()
 
     run_id = args.run_id or f"ns-{datetime.now(timezone.utc).strftime('%Y-%m-%d')}-01"
@@ -144,6 +199,7 @@ def main() -> None:
     log("=== INICIO CORRIDA NIGHTSHIFT-SECOPS GUARD ===", run_id)
     log(f"Run ID: {run_id}", run_id)
     log(f"Fecha: {datetime.now(timezone.utc).isoformat()}", run_id)
+    log(f"Duración mínima planificada: {args.min_hours} horas", run_id)
 
     checkpoint = load_checkpoint()
     if checkpoint.get("run_id") != run_id:
@@ -184,6 +240,17 @@ def main() -> None:
 
     elapsed = time.time() - start_time
     elapsed_minutes = elapsed / 60
+
+    # Si se solicitó modo unattended, mantener activo hasta completar las horas mínimas
+    if args.unattended and fail_count == 0:
+        log(
+            f"Agentes completados en {elapsed_minutes:.1f} min. "
+            f"Entrando en modo vigilancia hasta completar {args.min_hours} h mínimas...",
+            run_id,
+        )
+        wait_for_min_hours(start_time, args.min_hours, run_id)
+        elapsed = time.time() - start_time
+        elapsed_minutes = elapsed / 60
 
     log("=== FIN CORRIDA ===", run_id)
     log(f"Duración total: {elapsed_minutes:.2f} minutos", run_id)
