@@ -70,7 +70,7 @@ def test_gitignore_ignores_secrets_and_generated_state():
 def test_sonar_properties_configuration():
     content = (ROOT / "sonar-project.properties").read_text(encoding="utf-8")
     assert "sonar.projectKey=Beer17_LLMHackaton" in content
-    assert "sonar.organization=Beer17" in content
+    assert "sonar.organization=beer17" in content
     assert "sonar.python.coverage.reportPaths=coverage.xml" in content
     for excluded in (
         ".venv",

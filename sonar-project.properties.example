@@ -1,7 +1,7 @@
 # Configuración de ejemplo para SonarQube Scanner
 # Copia este archivo a sonar-project.properties y ajusta los valores
 
-sonar.organization=Beer17
+sonar.organization=beer17
 sonar.projectKey=Beer17_LLMHackaton
 sonar.projectName=NightShift-SecOps-Guard
 sonar.projectVersion=1.0
