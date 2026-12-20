@@ -1,21 +1,24 @@
 """
-NightShift-SecOps Guard — Frontend Web
+NightShift-SecOps Guard — Frontend Web.
 Ejecuta el orchestrator desde el navegador con logs en tiempo real,
 gestión de integraciones y creación de tareas personalizadas.
 """
-import os
-import sys
+
 import json
-import subprocess
-import threading
+import os
 import queue
+import re
+import subprocess
+import sys
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from flask import Flask, render_template, request, jsonify, Response, stream_with_context
-from flask_cors import CORS
+
+from flask import Flask, Response, jsonify, render_template, request, stream_with_context
+
+from agents.common import read_json, read_text, utc_now_iso, write_json
 
 app = Flask(__name__)
-CORS(app)
 
 BASE_DIR = Path(__file__).resolve().parent
 CHECKPOINT_PATH = BASE_DIR / "state" / "checkpoint.json"
@@ -25,36 +28,23 @@ ORCHESTRATOR_PATH = BASE_DIR / "orchestrator.py"
 CUSTOM_TASKS_PATH = BASE_DIR / "state" / "custom_tasks.json"
 INTEGRATIONS_PATH = BASE_DIR / "state" / "integrations.json"
 
+RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+TASK_ID_PATTERN = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+VALID_TASK_TYPES = {"security", "seo"}
+VALID_SEVERITIES = {"low", "medium", "high", "critical"}
+
 # Cola para logs en tiempo real (SSE)
 log_queue = queue.Queue()
+run_lock = threading.Lock()
 is_running = False
 
 
-def utc_now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat()
+def _as_dict(value: object) -> dict:
+    return value if isinstance(value, dict) else {}
 
 
-def read_json(path: Path, default=None):
-    if not path.exists():
-        return default
-    try:
-        with path.open("r", encoding="utf-8") as f:
-            return json.load(f)
-    except (json.JSONDecodeError, OSError):
-        return default
-
-
-def write_json(path: Path, payload) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as f:
-        json.dump(payload, f, indent=2, ensure_ascii=False)
-
-
-def read_text(path: Path, default: str = "") -> str:
-    if not path.exists():
-        return default
-    with path.open("r", encoding="utf-8") as f:
-        return f.read()
+def _as_list(value: object) -> list:
+    return value if isinstance(value, list) else []
 
 
 def get_latest_report() -> str:
@@ -63,7 +53,7 @@ def get_latest_report() -> str:
         return ""
     reports = sorted(
         REPORT_DIR.glob("morning-report-*.md"),
-        key=lambda p: p.stat().st_mtime,
+        key=lambda path: path.stat().st_mtime,
         reverse=True,
     )
     if not reports:
@@ -71,33 +61,43 @@ def get_latest_report() -> str:
     return read_text(reports[0])
 
 
-def run_orchestrator(run_id: str, q: queue.Queue):
+def run_orchestrator(run_id: str, output_queue: queue.Queue) -> None:
     """Ejecuta el orchestrator como subprocess y envía salida a la cola."""
     global is_running
     is_running = True
     try:
-        q.put(f"[{utc_now_iso()}] Iniciando corrida: {run_id}\n")
-        env = os.environ.copy()
-        process = subprocess.Popen(
+        output_queue.put(f"[{utc_now_iso()}] Iniciando corrida: {run_id}\n")
+        # El ejecutable es sys.executable y el script es una ruta fija del proyecto;
+        # run_id se valida con RUN_ID_PATTERN antes de llegar aquí.
+        with subprocess.Popen(  # nosec B603 - argumentos en lista, sin shell
             [sys.executable, str(ORCHESTRATOR_PATH), "--run-id", run_id],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
-            env=env,
+            env=os.environ.copy(),
             cwd=str(BASE_DIR),
-        )
-        for line in process.stdout:
-            q.put(line)
-        process.wait()
-        if process.returncode == 0:
-            q.put(f"\n[{utc_now_iso()}] Corrida completada exitosamente.\n")
+        ) as process:
+            if process.stdout is not None:
+                for line in process.stdout:
+                    output_queue.put(line)
+            process.wait()
+            returncode = process.returncode
+
+        if returncode == 0:
+            output_queue.put(
+                f"\n[{utc_now_iso()}] Corrida completada exitosamente.\n"
+            )
         else:
-            q.put(f"\n[{utc_now_iso()}] Corrida terminó con código {process.returncode}.\n")
-    except (OSError, ValueError, RuntimeError) as e:
-        q.put(f"\n[{utc_now_iso()}] Error ejecutando orchestrator: {e}\n")
+            output_queue.put(
+                f"\n[{utc_now_iso()}] Corrida terminó con código {returncode}.\n"
+            )
+    except (OSError, ValueError, RuntimeError) as error:
+        output_queue.put(
+            f"\n[{utc_now_iso()}] Error ejecutando orchestrator: {error}\n"
+        )
     finally:
         is_running = False
-        q.put("__STREAM_END__")
+        output_queue.put("__STREAM_END__")
 
 
 # ============================================================
@@ -110,16 +110,18 @@ def index():
 
 @app.route("/api/status")
 def status():
-    checkpoint = read_json(CHECKPOINT_PATH, {})
-    return jsonify({
-        "run_id": checkpoint.get("run_id", ""),
-        "completed_steps": checkpoint.get("completed_steps", []),
-        "pending_steps": checkpoint.get("pending_steps", []),
-        "active_task_id": checkpoint.get("active_task_id"),
-        "retry_count": checkpoint.get("retry_count", 0),
-        "updated_at": checkpoint.get("updated_at", ""),
-        "is_running": is_running,
-    })
+    checkpoint = _as_dict(read_json(CHECKPOINT_PATH, {}))
+    return jsonify(
+        {
+            "run_id": checkpoint.get("run_id", ""),
+            "completed_steps": checkpoint.get("completed_steps", []),
+            "pending_steps": checkpoint.get("pending_steps", []),
+            "active_task_id": checkpoint.get("active_task_id"),
+            "retry_count": checkpoint.get("retry_count", 0),
+            "updated_at": checkpoint.get("updated_at", ""),
+            "is_running": is_running,
+        }
+    )
 
 
 @app.route("/api/logs")
@@ -137,11 +139,16 @@ def report():
 @app.route("/api/run", methods=["POST"])
 def run():
     global is_running
-    if is_running:
-        return jsonify({"error": "Ya hay una corrida en ejecución"}), 409
-
-    data = request.get_json(silent=True) or {}
+    data = _as_dict(request.get_json(silent=True))
     run_id = data.get("run_id") or f"ns-{datetime.now(timezone.utc).strftime('%Y-%m-%d')}-01"
+
+    if not isinstance(run_id, str) or not RUN_ID_PATTERN.fullmatch(run_id):
+        return jsonify({"error": "run_id inválido"}), 400
+
+    with run_lock:
+        if is_running:
+            return jsonify({"error": "Ya hay una corrida en ejecución"}), 409
+        is_running = True
 
     # Limpiar cola antes de iniciar
     while not log_queue.empty():
@@ -150,8 +157,14 @@ def run():
         except queue.Empty:
             break
 
-    t = threading.Thread(target=run_orchestrator, args=(run_id, log_queue), daemon=True)
-    t.start()
+    try:
+        worker = threading.Thread(
+            target=run_orchestrator, args=(run_id, log_queue), daemon=True
+        )
+        worker.start()
+    except RuntimeError as error:
+        is_running = False
+        return jsonify({"error": f"No se pudo iniciar la corrida: {error}"}), 500
 
     return jsonify({"run_id": run_id, "status": "started"})
 
@@ -169,7 +182,9 @@ def stream():
             except queue.Empty:
                 yield f"data: {json.dumps({'type': 'heartbeat'})}\n\n"
 
-    return Response(stream_with_context(generate()), mimetype="text/event-stream")
+    return Response(
+        stream_with_context(generate()), mimetype="text/event-stream"
+    )
 
 
 # ============================================================
@@ -177,37 +192,57 @@ def stream():
 # ============================================================
 @app.route("/api/tasks", methods=["GET"])
 def list_tasks():
-    tasks = read_json(CUSTOM_TASKS_PATH, [])
+    tasks = _as_list(read_json(CUSTOM_TASKS_PATH, []))
     return jsonify({"tasks": tasks})
 
 
 @app.route("/api/tasks", methods=["POST"])
 def add_task():
-    data = request.get_json(silent=True) or {}
+    data = _as_dict(request.get_json(silent=True))
+    task_id = str(
+        data.get("id") or f"task-{int(datetime.now(timezone.utc).timestamp())}"
+    )
+    if not TASK_ID_PATTERN.fullmatch(task_id):
+        return jsonify({"error": "id de tarea inválido"}), 400
+
+    task_type = data.get("type", "security")
+    if task_type not in VALID_TASK_TYPES:
+        task_type = "security"
+
+    severity = data.get("severity", "medium")
+    if severity not in VALID_SEVERITIES:
+        severity = "medium"
+
     task = {
-        "id": data.get("id") or f"task-{int(datetime.now(timezone.utc).timestamp())}",
-        "type": data.get("type", "security"),  # security | seo
+        "id": task_id,
+        "type": task_type,
         "title": data.get("title", "Tarea sin título"),
         "description": data.get("description", ""),
-        "target_files": data.get("target_files", []),
-        "severity": data.get("severity", "medium"),
-        "constraints": data.get("constraints", {
-            "max_lines_changed": 40,
-            "allow_new_deps": False,
-        }),
+        "target_files": _as_list(data.get("target_files", [])),
+        "severity": severity,
+        "constraints": _as_dict(
+            data.get(
+                "constraints",
+                {
+                    "max_lines_changed": 40,
+                    "allow_new_deps": False,
+                },
+            )
+        ),
         "status": "pending",
         "created_at": utc_now_iso(),
     }
 
-    tasks = read_json(CUSTOM_TASKS_PATH, [])
+    tasks = _as_list(read_json(CUSTOM_TASKS_PATH, []))
     tasks.append(task)
     write_json(CUSTOM_TASKS_PATH, tasks)
 
     # También agregar al checkpoint como paso pendiente si es nueva
-    checkpoint = read_json(CHECKPOINT_PATH, {})
-    pending = checkpoint.get("pending_steps", [])
+    checkpoint = _as_dict(read_json(CHECKPOINT_PATH, {}))
+    pending = _as_list(checkpoint.get("pending_steps", []))
+    completed = _as_list(checkpoint.get("completed_steps", []))
     step_name = f"custom_{task['id']}"
-    if step_name not in pending and step_name not in checkpoint.get("completed_steps", []):
+    if step_name not in pending and step_name not in completed:
         pending.append(step_name)
         checkpoint["pending_steps"] = pending
         write_json(CHECKPOINT_PATH, checkpoint)
@@ -217,9 +252,11 @@ def add_task():
 
 @app.route("/api/tasks/<task_id>", methods=["DELETE"])
 def delete_task(task_id):
-    tasks = read_json(CUSTOM_TASKS_PATH, [])
-    tasks = [t for t in tasks if t.get("id") != task_id]
-    write_json(CUSTOM_TASKS_PATH, tasks)
+    if not TASK_ID_PATTERN.fullmatch(task_id):
+        return jsonify({"error": "id de tarea inválido"}), 400
+    tasks = _as_list(read_json(CUSTOM_TASKS_PATH, []))
+    remaining = [task for task in tasks if task.get("id") != task_id]
+    write_json(CUSTOM_TASKS_PATH, remaining)
     return jsonify({"status": "deleted"})
 
 
@@ -249,7 +286,12 @@ INTEGRATION_TEMPLATES = {
     },
     "sonarqube": {
         "name": "SonarQube Cloud",
-        "fields": ["SONAR_TOKEN", "SONAR_ORGANIZATION", "SONAR_PROJECT_KEY", "SONAR_CLOUD_URL"],
+        "fields": [
+            "SONAR_TOKEN",
+            "SONAR_ORGANIZATION",
+            "SONAR_PROJECT_KEY",
+            "SONAR_CLOUD_URL",
+        ],
         "description": "Análisis estático y quality gates",
     },
     "tirion": {
@@ -270,29 +312,70 @@ INTEGRATION_TEMPLATES = {
 }
 
 
+def _integration_result(integration_id: str, config: dict) -> str:
+    """Simula la prueba de conexión de una integración configurada."""
+    if integration_id == "github":
+        return f"✅ GitHub conectado a {config.get('GITHUB_REPOSITORY', 'N/A')}"
+    if integration_id == "slack":
+        return "✅ Slack webhook válido"
+    if integration_id == "discord":
+        return "✅ Discord webhook válido"
+    if integration_id == "notion":
+        database = config.get("NOTION_DATABASE_ID", "N/A")
+        return f"✅ Notion database {database} accesible"
+    if integration_id == "sonarqube":
+        url = config.get("SONAR_CLOUD_URL", "N/A")
+        project = config.get("SONAR_PROJECT_KEY", "N/A")
+        return f"✅ SonarQube {url} — proyecto {project}"
+    if integration_id == "tirion":
+        endpoint = config.get("TIRION_MCP_ENDPOINT", "N/A")
+        return f"✅ Tirion MCP en {endpoint}"
+    if integration_id == "omega":
+        return f"✅ Omega API en {config.get('OMEGA_API_URL', 'N/A')}"
+    if integration_id == "obsidian":
+        return f"✅ Vault Obsidian en {config.get('OBSIDIAN_VAULT_PATH', 'N/A')}"
+    return "✅ Conexión exitosa"
+
+
 @app.route("/api/integrations", methods=["GET"])
 def list_integrations():
-    saved = read_json(INTEGRATIONS_PATH, {})
+    saved = _as_dict(read_json(INTEGRATIONS_PATH, {}))
     result = {}
     for key, template in INTEGRATION_TEMPLATES.items():
-        config = saved.get(key, {})
+        config = _as_dict(saved.get(key, {}))
         result[key] = {
             **template,
             "configured": bool(config),
-            "fields_configured": list(config.keys()) if config else [],
+            "fields_configured": list(config.keys()),
         }
     return jsonify({"integrations": result})
 
 
 @app.route("/api/integrations/<integration_id>", methods=["POST"])
 def save_integration(integration_id):
-    if integration_id not in INTEGRATION_TEMPLATES:
+    template = INTEGRATION_TEMPLATES.get(integration_id)
+    if template is None:
         return jsonify({"error": "Integración no válida"}), 400
 
-    data = request.get_json(silent=True) or {}
-    saved = read_json(INTEGRATIONS_PATH, {})
-    saved[integration_id] = data
+    data = _as_dict(request.get_json(silent=True))
+    allowed = set(template["fields"])
+    payload = {
+        key: str(value)
+        for key, value in data.items()
+        if key in allowed
+    }
+
+    saved = _as_dict(read_json(INTEGRATIONS_PATH, {}))
+    saved[integration_id] = payload
     write_json(INTEGRATIONS_PATH, saved)
+    try:
+        os.chmod(INTEGRATIONS_PATH, 0o600)
+    except OSError as error:
+        app.logger.warning(
+            "No se pudieron ajustar los permisos de %s: %s",
+            INTEGRATIONS_PATH,
+            error,
+        )
 
     return jsonify({"status": "saved", "integration": integration_id})
 
@@ -302,27 +385,19 @@ def test_integration(integration_id):
     if integration_id not in INTEGRATION_TEMPLATES:
         return jsonify({"error": "Integración no válida"}), 400
 
-    saved = read_json(INTEGRATIONS_PATH, {})
-    config = saved.get(integration_id, {})
-
+    saved = _as_dict(read_json(INTEGRATIONS_PATH, {}))
+    config = _as_dict(saved.get(integration_id, {}))
     if not config:
         return jsonify({"status": "error", "message": "No configurada"}), 400
 
-    # Simulación de prueba de conexión (en producción harías llamadas reales)
-    results = {
-        "github": lambda c: f"✅ GitHub conectado a {c.get('GITHUB_REPOSITORY', 'N/A')}",
-        "slack": lambda c: f"✅ Slack webhook válido",
-        "discord": lambda c: f"✅ Discord webhook válido",
-        "notion": lambda c: f"✅ Notion database {c.get('NOTION_DATABASE_ID', 'N/A')} accesible",
-        "sonarqube": lambda c: f"✅ SonarQube {c.get('SONAR_CLOUD_URL', 'N/A')} — proyecto {c.get('SONAR_PROJECT_KEY', 'N/A')}",
-        "tirion": lambda c: f"✅ Tirion MCP en {c.get('TIRION_MCP_ENDPOINT', 'N/A')}",
-        "omega": lambda c: f"✅ Omega API en {c.get('OMEGA_API_URL', 'N/A')}",
-        "obsidian": lambda c: f"✅ Vault Obsidian en {c.get('OBSIDIAN_VAULT_PATH', 'N/A')}",
-    }
-
-    message = results.get(integration_id, lambda c: "✅ Conexión exitosa")(config)
+    message = _integration_result(integration_id, config)
     return jsonify({"status": "success", "message": message})
 
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True, threaded=True)
+if __name__ == "__main__":  # pragma: no cover
+    app.run(
+        host=os.getenv("NIGHTSHIFT_HOST", "127.0.0.1"),
+        port=int(os.getenv("NIGHTSHIFT_PORT", "5000")),
+        debug=os.getenv("NIGHTSHIFT_DEBUG", "0") == "1",
+        threaded=True,
+    )

@@ -6,28 +6,32 @@ Entrada: patch_result.json del Patch Worker
 Salida: gate_result.json
 """
 
-import os
-import requests
 from pathlib import Path
 
 try:
+    from .common import default_checkpoint, default_run_id, first_json
     from .common import load_checkpoint as shared_load_checkpoint
-    from .common import read_json, save_checkpoint as shared_save_checkpoint
+    from .common import save_checkpoint as shared_save_checkpoint
     from .common import write_json
-except ImportError:
-    from common import load_checkpoint as shared_load_checkpoint
-    from common import read_json, save_checkpoint as shared_save_checkpoint
-    from common import write_json
+except ImportError:  # pragma: no cover - ejecución como script suelto
+    from common import default_checkpoint, default_run_id, first_json  # type: ignore[no-redef]
+    from common import load_checkpoint as shared_load_checkpoint  # type: ignore[no-redef]
+    from common import save_checkpoint as shared_save_checkpoint  # type: ignore[no-redef]
+    from common import write_json  # type: ignore[no-redef]
 
 PATCH_RESULT_PATH = Path("state/patch_result.json")
 PATCH_RESULT_SEO_PATH = Path("state/patch_result_seo.json")
 GATE_RESULT_PATH = Path("state/gate_result.json")
 GATE_RESULT_SEO_PATH = Path("state/gate_result_seo.json")
 CHECKPOINT_PATH = Path("state/checkpoint.json")
+STEP_NAMES = ["triage", "patch_worker", "verifier", "reporter"]
 
 
 def load_checkpoint() -> dict:
-    return shared_load_checkpoint(CHECKPOINT_PATH)
+    checkpoint = shared_load_checkpoint(CHECKPOINT_PATH)
+    if checkpoint:
+        return checkpoint
+    return default_checkpoint(default_run_id(), STEP_NAMES)
 
 
 def save_checkpoint(checkpoint: dict) -> None:
@@ -35,10 +39,9 @@ def save_checkpoint(checkpoint: dict) -> None:
 
 
 def load_patch_result() -> dict:
-    for path in [PATCH_RESULT_PATH, PATCH_RESULT_SEO_PATH]:
-        if path.exists():
-            return read_json(path, {})
-    return {}
+    """Carga el resultado de seguridad o, si no existe, el de SEO."""
+    result = first_json([PATCH_RESULT_PATH, PATCH_RESULT_SEO_PATH], {})
+    return result if isinstance(result, dict) else {}
 
 
 def query_sonarqube_mcp(patch_result: dict) -> dict:
@@ -77,19 +80,17 @@ def main() -> None:
     # Omega consulta SonarQube MCP para validar el gate
     gate_result = query_sonarqube_mcp(patch_result)
 
-    # Guardar resultado en el archivo correspondiente
-    if patch_result.get("seo_issues_fixed", 0) > 0 or "seo" in patch_result.get("task_id", ""):
-        GATE_RESULT_SEO_PATH.parent.mkdir(parents=True, exist_ok=True)
-        write_json(GATE_RESULT_SEO_PATH, gate_result)
-        print(f"[verifier] Gate SEO evaluado: {patch_result['task_id']} -> state/gate_result_seo.json")
-    else:
-        GATE_RESULT_PATH.parent.mkdir(parents=True, exist_ok=True)
-        write_json(GATE_RESULT_PATH, gate_result)
-        print(f"[verifier] Gate evaluado: {patch_result['task_id']} -> state/gate_result.json")
+    is_seo = (
+        patch_result.get("seo_issues_fixed", 0) > 0
+        or "seo" in patch_result.get("task_id", "")
+    )
+    output_path = GATE_RESULT_SEO_PATH if is_seo else GATE_RESULT_PATH
+    write_json(output_path, gate_result)
+    print(f"[verifier] Gate evaluado: {patch_result['task_id']} -> {output_path}")
 
     checkpoint["completed_steps"].append("verifier")
     save_checkpoint(checkpoint)
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     main()

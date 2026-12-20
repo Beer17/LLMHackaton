@@ -1,23 +1,37 @@
 # Dependencias
 node_modules/
-.env
-.env.local
-.env~
-*.log
-__pycache__/
-*.pyc
 .venv/
 venv/
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.dist-info/
+build/
+dist/
 
-# Estado y runs del agente
-state/checkpoint.json
-state/task_spec.json
-state/task_spec_seo.json
-state/patch_result.json
-state/patch_result_seo.json
-state/gate_result.json
-runs/*.log
-runs/morning-report-*.md
+# Entorno y secretos (nunca subir credenciales reales)
+.env
+.env.*
+.env~
+!.env.example
+!.env.example.omega
+
+# Estado y runs del agente (se regeneran en cada corrida)
+state/*.json
+!state/*.example.json
+runs/*
+!runs/.gitkeep
+
+# Logs y reportes de cobertura
+*.log
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage/**
+coverage.xml
+htmlcov/
 
 # IDE
 .vscode/
@@ -36,15 +50,3 @@ video-demo/
 
 # SQL Editor info (contiene credenciales sensibles, no subir a GitHub)
 docs/supabase-sqleditor-info.md
-
-# Python
-*.egg-info/
-.dist-info/
-build/
-dist/
-
-# Coverage reports (generados para SonarQube CI, no se suben a git)
-.coverage
-coverage.xml
-.coverage/**
-htmlcov/

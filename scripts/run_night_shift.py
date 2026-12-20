@@ -9,15 +9,28 @@ Uso:
 """
 
 import argparse
-import json
-import subprocess
 import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Optional, Sequence
 
-CHECKPOINT_PATH = Path("state/checkpoint.json")
-LOG_PATH = Path("runs/night-shift.log")
+ROOT_DIR = Path(__file__).resolve().parent.parent
+if str(ROOT_DIR) not in sys.path:
+    sys.path.insert(0, str(ROOT_DIR))
+
+from agents.runtime import (  # noqa: E402
+    RunConfig,
+    log_message,
+    reset_state,
+    run_steps,
+    save_state,
+)
+
+BASE_DIR = ROOT_DIR
+AGENTS_DIR = BASE_DIR / "agents"
+CHECKPOINT_PATH = BASE_DIR / "state" / "checkpoint.json"
+LOG_PATH = BASE_DIR / "runs" / "night-shift.log"
 
 # Pasos del agente con duración simulada (en segundos reales entre pasos)
 AGENT_STEPS = [
@@ -48,70 +61,52 @@ AGENT_STEPS = [
 ]
 
 
-def log(message: str, run_id: str) -> None:
+def run_night_shift(run_id: str, total_hours: int, dry_run: bool = False) -> int:
+    """Ejecuta la secuencia de agentes y devuelve el código de salida."""
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-    timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    entry = f"[{timestamp}] run_id={run_id} | {message}\n"
-    with open(LOG_PATH, "a", encoding="utf-8") as f:
-        f.write(entry)
-    print(entry, end="")
+
+    log_message(LOG_PATH, run_id, "=== INICIO CORRIDA DESATENDIDA 6H+ ===")
+    log_message(LOG_PATH, run_id, f"Run ID: {run_id}")
+    log_message(LOG_PATH, run_id, f"Duración planificada: {total_hours} horas")
+    log_message(
+        LOG_PATH,
+        run_id,
+        f"Fecha inicio: {datetime.now(timezone.utc).isoformat()}",
+    )
+
+    checkpoint = reset_state(
+        run_id, [agent["step"] for agent in AGENT_STEPS], CHECKPOINT_PATH
+    )
+    checkpoint["total_hours_planned"] = total_hours
+    save_state(checkpoint, CHECKPOINT_PATH)
+
+    start_time = time.time()
+    config = RunConfig(
+        run_id=run_id,
+        log_path=LOG_PATH,
+        checkpoint_path=CHECKPOINT_PATH,
+        agents_dir=AGENTS_DIR,
+        max_retries=1,
+        timeout=300,
+        dry_run=dry_run,
+        wait_seconds=lambda step: step["wait_seconds"],
+    )
+    success_count, fail_count = run_steps(AGENT_STEPS, checkpoint, config)
+
+    elapsed_hours = (time.time() - start_time) / 3600
+
+    log_message(LOG_PATH, run_id, "=== FIN CORRIDA DESATENDIDA ===")
+    log_message(LOG_PATH, run_id, f"Duración real: {elapsed_hours:.2f} horas")
+    log_message(LOG_PATH, run_id, f"Pasos completados: {success_count}")
+    log_message(LOG_PATH, run_id, f"Pasos fallidos: {fail_count}")
+    log_message(LOG_PATH, run_id, f"Checkpoint: {CHECKPOINT_PATH}")
+    log_message(LOG_PATH, run_id, f"Log: {LOG_PATH}")
+
+    return 1 if fail_count > 0 else 0
 
 
-def load_checkpoint() -> dict:
-    if CHECKPOINT_PATH.exists():
-        with open(CHECKPOINT_PATH, "r", encoding="utf-8") as f:
-            return json.load(f)
-    return {}
-
-
-def save_checkpoint(checkpoint: dict) -> None:
-    CHECKPOINT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    checkpoint["updated_at"] = datetime.now(timezone.utc).isoformat()
-    with open(CHECKPOINT_PATH, "w", encoding="utf-8") as f:
-        json.dump(checkpoint, f, indent=2, ensure_ascii=False)
-
-
-def reset_for_new_run(run_id: str, total_hours: int) -> dict:
-    checkpoint = {
-        "run_id": run_id,
-        "completed_steps": [],
-        "pending_steps": [a["step"] for a in AGENT_STEPS],
-        "active_task_id": None,
-        "retry_count": 0,
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-        "total_hours_planned": total_hours,
-    }
-    save_checkpoint(checkpoint)
-    return checkpoint
-
-
-def run_agent(script_name: str, step_name: str, run_id: str) -> bool:
-    log(f"Iniciando agente: {script_name} (paso: {step_name})", run_id)
-    try:
-        result = subprocess.run(
-            [sys.executable, str(Path("agents") / script_name)],
-            capture_output=True,
-            text=True,
-            timeout=300,
-        )
-        if result.returncode == 0:
-            log(f"Agente {script_name} completado", run_id)
-            if result.stdout:
-                for line in result.stdout.strip().splitlines():
-                    log(f"  {script_name}: {line}", run_id)
-            return True
-        else:
-            log(f"Agente {script_name} falló: {result.stderr.strip()}", run_id)
-            return False
-    except subprocess.TimeoutExpired:
-        log(f"Agente {script_name} timeout", run_id)
-        return False
-    except (OSError, ValueError, RuntimeError) as e:
-        log(f"Agente {script_name} error: {e}", run_id)
-        return False
-
-
-def main() -> None:
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    """Punto de entrada del script de corrida desatendida."""
     parser = argparse.ArgumentParser(
         description="Corrida desatendida NightShift-SecOps Guard"
     )
@@ -124,73 +119,9 @@ def main() -> None:
         action="store_true",
         help="Solo simular, no ejecutar agentes reales",
     )
-    args = parser.parse_args()
-
-    run_id = args.run_id
-    total_hours = args.hours
-
-    LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
-
-    log("=== INICIO CORRIDA DESATENDIDA 6H+ ===", run_id)
-    log(f"Run ID: {run_id}", run_id)
-    log(f"Duración planificada: {total_hours} horas", run_id)
-    log(f"Fecha inicio: {datetime.now(timezone.utc).isoformat()}", run_id)
-
-    checkpoint = reset_for_new_run(run_id, total_hours)
-
-    start_time = time.time()
-    success_count = 0
-    fail_count = 0
-
-    for agent in AGENT_STEPS:
-        step = agent["step"]
-
-        if step in checkpoint.get("completed_steps", []):
-            log(f"Paso {step} ya completado, saltando.", run_id)
-            continue
-
-        if args.dry_run:
-            log(f"[DRY-RUN] Simulando: {agent['script']} (paso: {step})", run_id)
-            checkpoint["completed_steps"].append(step)
-            if step in checkpoint.get("pending_steps", []):
-                checkpoint["pending_steps"].remove(step)
-            save_checkpoint(checkpoint)
-            success_count += 1
-            continue
-
-        success = run_agent(agent["script"], step, run_id)
-
-        if success:
-            checkpoint["completed_steps"].append(step)
-            if step in checkpoint.get("pending_steps", []):
-                checkpoint["pending_steps"].remove(step)
-            save_checkpoint(checkpoint)
-            success_count += 1
-        else:
-            checkpoint["retry_count"] = checkpoint.get("retry_count", 0) + 1
-            fail_count += 1
-            log(f"Fallo en paso: {step}", run_id)
-            break
-
-        # Espera simulada entre pasos (para demostrar duración)
-        wait = agent["wait_seconds"]
-        if wait > 0 and step != AGENT_STEPS[-1]["step"]:
-            log(f"Esperando {wait}s antes del siguiente paso...", run_id)
-            time.sleep(wait)
-
-    elapsed = time.time() - start_time
-    elapsed_hours = elapsed / 3600
-
-    log("=== FIN CORRIDA DESATENDIDA ===", run_id)
-    log(f"Duración real: {elapsed_hours:.2f} horas", run_id)
-    log(f"Pasos completados: {success_count}", run_id)
-    log(f"Pasos fallidos: {fail_count}", run_id)
-    log(f"Checkpoint: {CHECKPOINT_PATH}", run_id)
-    log(f"Log: {LOG_PATH}", run_id)
-
-    if fail_count > 0:
-        sys.exit(1)
+    args = parser.parse_args(argv)
+    return run_night_shift(args.run_id, args.hours, args.dry_run)
 
 
-if __name__ == "__main__":
-    main()
+if __name__ == "__main__":  # pragma: no cover
+    sys.exit(main())

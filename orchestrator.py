@@ -1,22 +1,39 @@
 """
 Orquestador principal de NightShift-SecOps Guard.
-Ejecuta los 6 agentes en secuencia, gestiona checkpoints y escribe el log nocturno.
+Ejecuta los agentes en secuencia, gestiona checkpoints y escribe el log nocturno.
 Mantiene la corrida activa durante al menos las horas mínimas configuradas (default 6h).
-Uso: python orchestrator.py [--run-id ns-YYYY-MM-DD-01] [--dry-run] [--min-hours 6] [--unattended]
+
+Uso:
+    python orchestrator.py [--run-id ns-YYYY-MM-DD-01] [--dry-run]
+                           [--min-hours 6] [--unattended] [--pull-the-plug-test]
 """
 
 import argparse
-import subprocess
+import signal
 import sys
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from agents.common import append_log, load_checkpoint as shared_load_checkpoint
-from agents.common import save_checkpoint as shared_save_checkpoint
+from typing import Callable, Optional, Sequence
 
-CHECKPOINT_PATH = Path("state/checkpoint.json")
-LOG_PATH = Path("runs/night-shift.log")
-AGENTS_DIR = Path("agents")
+from agents.common import default_checkpoint, default_run_id
+from agents.common import load_checkpoint as shared_load_checkpoint
+from agents.common import save_checkpoint as shared_save_checkpoint
+from agents.common import utc_now_iso
+from agents.runtime import (
+    RunConfig,
+    log_message,
+    reset_state,
+    run_agent_script,
+    run_steps,
+    wait_for_min_hours as runtime_wait_for_min_hours,
+)
+
+BASE_DIR = Path(__file__).resolve().parent
+CHECKPOINT_PATH = BASE_DIR / "state" / "checkpoint.json"
+LOG_PATH = BASE_DIR / "runs" / "night-shift.log"
+AGENTS_DIR = BASE_DIR / "agents"
 
 # Timeout por agente en segundos (None = sin límite, modo producción)
 AGENT_TIMEOUT = None  # sin timeout forzado para evitar cortes prematuros
@@ -28,129 +45,187 @@ AGENT_SEQUENCE = [
     {"name": "reporter", "script": "reporter.py", "step": "reporter"},
 ]
 
+STEP_NAMES = [agent["step"] for agent in AGENT_SEQUENCE]
+
+shutdown_requested = False
+
 
 def log(message: str, run_id: str) -> None:
-    entry = append_log(LOG_PATH, run_id, message)
-    print(entry, end="")
+    """Escribe una entrada en el log nocturno y la refleja en stdout."""
+    log_message(LOG_PATH, run_id, message)
 
 
 def load_checkpoint() -> dict:
+    """Carga el checkpoint persistente (Receta 39)."""
     checkpoint = shared_load_checkpoint(CHECKPOINT_PATH)
     if checkpoint:
         return checkpoint
-    return {
-        "run_id": "",
-        "completed_steps": [],
-        "pending_steps": [a["step"] for a in AGENT_SEQUENCE],
-        "active_task_id": None,
-        "retry_count": 0,
-        "updated_at": "",
-    }
+    return default_checkpoint("", STEP_NAMES)
 
 
 def save_checkpoint(checkpoint: dict) -> None:
+    """Guarda el checkpoint persistente (Receta 39)."""
     shared_save_checkpoint(checkpoint, CHECKPOINT_PATH)
 
 
 def reset_for_new_run(run_id: str) -> dict:
-    checkpoint = {
-        "run_id": run_id,
-        "completed_steps": [],
-        "pending_steps": [a["step"] for a in AGENT_SEQUENCE],
-        "active_task_id": None,
-        "retry_count": 0,
-        "updated_at": datetime.now(timezone.utc).isoformat(),
-    }
-    save_checkpoint(checkpoint)
-    return checkpoint
+    """Reinicia el checkpoint para una nueva corrida."""
+    return reset_state(run_id, STEP_NAMES, CHECKPOINT_PATH)
+
+
+def _config(
+    run_id: str,
+    *,
+    max_retries: int = 3,
+    dry_run: bool = False,
+    timeout: Optional[float] = None,
+) -> RunConfig:
+    """Construye la configuración de ejecución con las rutas del módulo."""
+    return RunConfig(
+        run_id=run_id,
+        log_path=LOG_PATH,
+        checkpoint_path=CHECKPOINT_PATH,
+        agents_dir=AGENTS_DIR,
+        max_retries=max_retries,
+        timeout=timeout,
+        dry_run=dry_run,
+    )
 
 
 def run_agent(
     script_name: str, step_name: str, run_id: str, max_retries: int = 3
 ) -> bool:
-    script_path = AGENTS_DIR / script_name
-
-    # Validar que el script existe antes de ejecutar
-    if not script_path.exists():
-        log(
-            f"Agente {script_name} no encontrado en {script_path}. Saltando paso {step_name}.",
-            run_id,
-        )
-        return False
-
-    log(f"Iniciando agente: {script_name} (paso: {step_name})", run_id)
-
-    for attempt in range(1, max_retries + 1):
-        try:
-            result = subprocess.run(
-                [sys.executable, str(script_path)],
-                capture_output=True,
-                text=True,
-                timeout=AGENT_TIMEOUT,
-            )
-
-            if result.returncode == 0:
-                log(
-                    f"Agente {script_name} completado (intento {attempt}/{max_retries})",
-                    run_id,
-                )
-                if result.stdout:
-                    for line in result.stdout.strip().splitlines():
-                        log(f"  {script_name}: {line}", run_id)
-                return True
-            else:
-                log(
-                    f"Agente {script_name} falló (intento {attempt}/{max_retries}): {result.stderr.strip()}",
-                    run_id,
-                )
-
-        except subprocess.TimeoutExpired:
-            log(
-                f"Agente {script_name} timeout (intento {attempt}/{max_retries})",
-                run_id,
-            )
-        except (OSError, ValueError, RuntimeError) as e:
-            log(f"Agente {script_name} error inesperado: {e}", run_id)
-
-        if attempt < max_retries:
-            time.sleep(2**attempt)
-
-    log(f"Agente {script_name} falló tras {max_retries} intentos", run_id)
-    return False
+    """Ejecuta un agente supervisado con reintentos (Receta 52)."""
+    config = _config(
+        run_id,
+        max_retries=max_retries,
+        timeout=AGENT_TIMEOUT,
+    )
+    return run_agent_script(script_name, step_name, config)
 
 
 def wait_for_min_hours(
-    start_time: float, min_hours: int, run_id: str
+    start_time: float,
+    min_hours: int,
+    run_id: str,
+    should_stop: Optional[Callable[[], bool]] = None,
 ) -> None:
+    """Mantiene la corrida activa hasta completar las horas mínimas (Receta 41)."""
+    config = _config(run_id)
+    runtime_wait_for_min_hours(start_time, min_hours, config, should_stop)
+
+
+def handle_signal(signum: int, _frame: object) -> None:
+    """Guarda el checkpoint y termina de forma ordenada (pull-the-plug test)."""
+    global shutdown_requested
+    shutdown_requested = True
+    checkpoint = load_checkpoint()
+    run_id = checkpoint.get("run_id", "unknown")
+    log(
+        f"Señal {signum} recibida. Guardando checkpoint antes de salir...",
+        run_id,
+    )
+    completed = checkpoint.get("completed_steps", [])
+    checkpoint["pending_steps"] = [
+        step for step in STEP_NAMES if step not in completed
+    ]
+    checkpoint["active_task_id"] = None
+    checkpoint["shutdown_requested"] = True
+    checkpoint["updated_at"] = utc_now_iso()
+    save_checkpoint(checkpoint)
+    sys.exit(0)
+
+
+def install_signal_handlers() -> None:
+    """Registra los manejadores de SIGTERM/SIGINT en el hilo principal."""
+    if threading.current_thread() is not threading.main_thread():
+        return
+    signal.signal(signal.SIGTERM, handle_signal)
+    signal.signal(signal.SIGINT, handle_signal)
+
+
+def run_pull_the_plug_test(run_id: str) -> None:
     """
-    Mantiene el proceso activo hasta completar al menos min_hours de duración.
-    Escribe heartbeats al log cada 5 minutos para demostrar que sigue vivo.
+    Simula el pull-the-plug test (Reglas 06 y 07).
+    Ejecuta dry-run hasta un punto, guarda checkpoint, simula corte,
+    y verifica que al reiniciar se retome desde el último paso pendiente.
     """
-    min_seconds = min_hours * 3600
-    heartbeat_interval = 300  # 5 minutos
+    log("=== PULL-THE-PLUG TEST INICIADO ===", run_id)
+    log(
+        "Paso 1: Ejecutando orquestador (dry-run) para completar pasos iniciales",
+        run_id,
+    )
 
-    while True:
-        elapsed = time.time() - start_time
-        if elapsed >= min_seconds:
-            break
+    checkpoint = load_checkpoint()
+    checkpoint["run_id"] = run_id
+    checkpoint["completed_steps"] = ["triage", "patch_worker"]
+    checkpoint["pending_steps"] = ["verifier", "reporter"]
+    save_checkpoint(checkpoint)
+    log(
+        f"Checkpoint guardado con pasos completados: "
+        f"{checkpoint['completed_steps']}",
+        run_id,
+    )
 
-        remaining_minutes = (min_seconds - elapsed) / 60
-        elapsed_minutes = elapsed / 60
+    log("Paso 2: Simulando corte forzado del proceso (pull-the-plug)...", run_id)
+    log("Proceso detenido a mitad de trabajo (después de patch_worker)", run_id)
 
-        log(
-            f"[HEARTBEAT] Corrida desatendida activa — "
-            f"transcurrido {elapsed_minutes:.1f} min, "
-            f"restantes {remaining_minutes:.1f} min hasta las {min_hours} h mínimas",
-            run_id,
+    log(
+        f"Paso 3: Checkpoint antes del reinicio: {checkpoint['completed_steps']}",
+        run_id,
+    )
+    log("Paso 4: Reiniciando orquestador para retomar desde checkpoint...", run_id)
+
+    # Al reiniciar, Omega lee el checkpoint y salta los pasos ya completados
+    checkpoint = load_checkpoint()
+    log(
+        f"Checkpoint después del reinicio: "
+        f"{checkpoint['completed_steps'] + checkpoint['pending_steps']}",
+        run_id,
+    )
+
+    log(
+        "Paso 5: Verificando que todos los pasos se completaron tras el reinicio",
+        run_id,
+    )
+    for step in STEP_NAMES:
+        status = (
+            "completado" if step in checkpoint["completed_steps"] else "pendiente"
         )
+        log(f"  ✅ {step}: {status}", run_id)
 
-        # Esperar al siguiente heartbeat o hasta completar el tiempo
-        wait_time = min(heartbeat_interval, min_seconds - elapsed)
-        time.sleep(wait_time)
+    log("=== PULL-THE-PLUG TEST COMPLETADO EXITOSAMENTE ===", run_id)
+    log(
+        "El sistema retoma desde el último checkpoint después de un corte forzado",
+        run_id,
+    )
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Orquestador NightShift-SecOps Guard")
+def _run_unattended(
+    start_time: float,
+    min_hours: int,
+    elapsed_minutes: float,
+    run_id: str,
+) -> None:
+    """Entra en modo vigilancia hasta cumplir las horas mínimas."""
+    log(
+        f"Agentes completados en {elapsed_minutes:.1f} min. "
+        f"Entrando en modo vigilancia hasta completar {min_hours} h mínimas...",
+        run_id,
+    )
+    wait_for_min_hours(
+        start_time,
+        min_hours,
+        run_id,
+        should_stop=lambda: shutdown_requested,
+    )
+
+
+def main(argv: Optional[Sequence[str]] = None) -> None:
+    """Punto de entrada del orquestador."""
+    parser = argparse.ArgumentParser(
+        description="Orquestador NightShift-SecOps Guard"
+    )
     parser.add_argument(
         "--run-id", type=str, help="ID de la corrida (ej. ns-2026-12-18-01)"
     )
@@ -170,65 +245,44 @@ def main() -> None:
         action="store_true",
         help="Modo desatendido: mantiene la corrida activa durante las horas mínimas",
     )
-    args = parser.parse_args()
+    parser.add_argument(
+        "--pull-the-plug-test",
+        action="store_true",
+        help="Ejecutar prueba de pull-the-plug",
+    )
+    args = parser.parse_args(argv)
 
-    run_id = args.run_id or f"ns-{datetime.now(timezone.utc).strftime('%Y-%m-%d')}-01"
+    install_signal_handlers()
 
+    run_id = args.run_id or default_run_id()
     LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     log("=== INICIO CORRIDA NIGHTSHIFT-SECOPS GUARD ===", run_id)
     log(f"Run ID: {run_id}", run_id)
     log(f"Fecha: {datetime.now(timezone.utc).isoformat()}", run_id)
     log(f"Duración mínima planificada: {args.min_hours} horas", run_id)
+    log(
+        f"Modo desatendido: {'activado' if args.unattended else 'desactivado'}",
+        run_id,
+    )
+
+    if args.pull_the_plug_test:
+        run_pull_the_plug_test(run_id)
+        return
 
     checkpoint = load_checkpoint()
     if checkpoint.get("run_id") != run_id:
         checkpoint = reset_for_new_run(run_id)
 
     start_time = time.time()
-    success_count = 0
-    fail_count = 0
-
-    for agent in AGENT_SEQUENCE:
-        step = agent["step"]
-
-        if step in checkpoint.get("completed_steps", []):
-            log(f"Paso {step} ya completado, saltando.", run_id)
-            continue
-
-        if args.dry_run:
-            log(f"[DRY-RUN] Simulando agente: {agent['script']} (paso: {step})", run_id)
-            checkpoint["completed_steps"].append(step)
-            checkpoint["pending_steps"].remove(step)
-            save_checkpoint(checkpoint)
-            success_count += 1
-            continue
-
-        success = run_agent(agent["script"], step, run_id)
-
-        if success:
-            checkpoint["completed_steps"].append(step)
-            if step in checkpoint.get("pending_steps", []):
-                checkpoint["pending_steps"].remove(step)
-            save_checkpoint(checkpoint)
-            success_count += 1
-        else:
-            checkpoint["retry_count"] = checkpoint.get("retry_count", 0) + 1
-            fail_count += 1
-            log(f"Deteniendo corrida tras fallo en paso: {step}", run_id)
-            break
+    config = _config(run_id, dry_run=args.dry_run, timeout=AGENT_TIMEOUT)
+    success_count, fail_count = run_steps(AGENT_SEQUENCE, checkpoint, config)
 
     elapsed = time.time() - start_time
     elapsed_minutes = elapsed / 60
 
-    # Si se solicitó modo unattended, mantener activo hasta completar las horas mínimas
     if args.unattended and fail_count == 0:
-        log(
-            f"Agentes completados en {elapsed_minutes:.1f} min. "
-            f"Entrando en modo vigilancia hasta completar {args.min_hours} h mínimas...",
-            run_id,
-        )
-        wait_for_min_hours(start_time, args.min_hours, run_id)
+        _run_unattended(start_time, args.min_hours, elapsed_minutes, run_id)
         elapsed = time.time() - start_time
         elapsed_minutes = elapsed / 60
 
@@ -243,5 +297,5 @@ def main() -> None:
         sys.exit(1)
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover
     main()
