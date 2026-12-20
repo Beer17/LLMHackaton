@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NightShift-SecOps Guard — Panel de Control</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: #020617; color: #f8fafc;
+      font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      min-height: 100vh; padding: 24px;
+    }
+    .container { max-width: 1400px; margin: 0 auto; }
+    header {
+      display: flex; align-items: center; gap: 16px;
+      margin-bottom: 24px; padding-bottom: 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.1);
+    }
+    .logo { font-size: 28px; font-weight: 900; color: #38bdf8; display: flex; align-items: center; gap: 10px; }
+    .subtitle { color: #94a3b8; font-size: 16px; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 24px; overflow-x: auto; }
+    .tab {
+      padding: 10px 20px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(30,41,59,0.4); color: #94a3b8; cursor: pointer;
+      font-size: 14px; font-weight: 600; transition: all 0.2s;
+    }
+    .tab:hover { background: rgba(30,41,59,0.7); color: #cbd5e1; }
+    .tab.active { background: #38bdf8; color: #020617; border-color: #38bdf8; }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 32px; }
+    @media (max-width: 1024px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: rgba(30,41,59,0.6); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px; padding: 24px;
+    }
+    .card h2 {
+      font-size: 20px; font-weight: 800; color: #ffffff;
+      margin-bottom: 20px; display: flex; align-items: center; gap: 10px;
+    }
+    .card h2 .icon { color: #38bdf8; }
+
+    .controls { display: flex; gap: 12px; align-items: center; margin-bottom: 20px; flex-wrap: wrap; }
+    .btn {
+      padding: 12px 24px; border-radius: 10px; border: none;
+      font-size: 16px; font-weight: 700; cursor: pointer;
+      transition: all 0.2s; display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn-primary { background: #38bdf8; color: #020617; }
+    .btn-primary:hover:not(:disabled) { background: #7dd3fc; transform: translateY(-2px); }
+    .btn-primary:disabled { background: #475569; color: #94a3b8; cursor: not-allowed; }
+    .btn-secondary { background: rgba(30,41,59,0.5); color: #cbd5e1; border: 1px solid rgba(255,255,255,0.1); }
+    .btn-secondary:hover:not(:disabled) { background: rgba(30,41,59,0.7); border-color: rgba(255,255,255,0.2); }
+    .btn-sm { padding: 6px 12px; font-size: 13px; }
+    .btn-danger { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+    .btn-danger:hover { background: rgba(239,68,68,0.25); }
+
+    .run-id-input {
+      padding: 10px 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(15,23,42,0.6); color: #f8fafc; font-size: 14px;
+      font-family: monospace; width: 260px;
+    }
+
+    .status-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 20px; font-size: 13px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .status-idle { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
+    .status-running { background: rgba(59,130,246,0.15); color: #60a5fa; border: 1px solid rgba(59,130,246,0.3); }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .status-dot.running { animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    #logs {
+      background: #0f172a; border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px; padding: 16px; font-family: 'Courier New', monospace;
+      font-size: 13px; height: 400px; overflow-y: auto; color: #e2e8f0; line-height: 1.5; white-space: pre-wrap;
+    }
+    .log-line { margin-bottom: 4px; }
+    .log-time { color: #64748b; }
+    .log-agent { color: #38bdf8; font-weight: bold; }
+    .log-msg { color: #cbd5e1; }
+    .log-error { color: #f87171; font-weight: bold; }
+    .log-success { color: #4ade80; font-weight: bold; }
+    .log-info { color: #22c55e; }
+
+    .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap: 16px; margin-bottom: 20px; }
+    .stat-card {
+      background: rgba(15,23,42,0.5); border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 12px; padding: 16px; text-align: center;
+    }
+    .stat-card .val { font-size: 24px; font-weight: 900; color: #38bdf8; display: block; font-family: monospace; }
+    .stat-card .lbl { font-size: 12px; color: #94a3b8; margin-top: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .steps-list { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+    .step-badge {
+      padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      background: rgba(30,41,59,0.5); border: 1px solid rgba(255,255,255,0.08); color: #94a3b8;
+    }
+    .step-badge.done { background: rgba(34,197,94,0.15); color: #4ade80; border-color: rgba(34,197,94,0.3); }
+    .step-badge.pending { background: rgba(100,116,139,0.15); color: #94a3b8; border-color: rgba(100,116,139,0.2); }
+
+    #report {
+      background: #0f172a; border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px; padding: 20px; font-family: 'Courier New', monospace;
+      font-size: 13px; height: 500px; overflow-y: auto; color: #e2e8f0; line-height: 1.6; white-space: pre-wrap;
+    }
+
+    /* Tareas personalizadas */
+    .task-form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+    @media (max-width: 768px) { .task-form { grid-template-columns: 1fr; } }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group label { font-size: 13px; color: #94a3b8; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+    .form-control {
+      padding: 10px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(15,23,42,0.6); color: #f8fafc; font-size: 14px;
+    }
+    .form-control::placeholder { color: #64748b; }
+
+    .tasks-list { display: flex; flex-direction: column; gap: 12px; }
+    .task-item {
+      background: rgba(15,23,42,0.5); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px; padding: 16px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .task-info h4 { font-size: 15px; font-weight: 700; color: #f8fafc; margin-bottom: 4px; }
+    .task-info p { font-size: 13px; color: #94a3b8; }
+    .task-meta { font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    /* Integraciones */
+    .integrations-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px,1fr)); gap: 16px; }
+    .integration-card {
+      background: rgba(15,23,42,0.5); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px; padding: 16px;
+    }
+    .integration-card.configured { border-color: rgba(34,197,94,0.3); background: rgba(34,197,94,0.05); }
+    .integration-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .integration-name { font-size: 16px; font-weight: 700; color: #f8fafc; }
+    .integration-desc { font-size: 13px; color: #94a3b8; margin-bottom: 12px; line-height: 1.4; }
+    .integration-fields { font-size: 11px; color: #64748b; margin-bottom: 16px; }
+    .badge-configured { background: rgba(34,197,94,0.15); color: #4ade80; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+    .badge-pending { background: rgba(100,116,139,0.15); color: #94a3b8; padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+
+    .integration-config { margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.06); }
+    .config-grid { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 12px; }
+    .test-result { margin-top: 10px; padding: 8px 12px; border-radius: 8px; font-size: 13px; }
+    .test-result.success { background: rgba(34,197,94,0.15); color: #4ade80; border: 1px solid rgba(34,197,94,0.3); }
+    .test-result.error { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+
+    .empty { color: #64748b; font-style: italic; text-align: center; padding: 40px; }
+    .refresh-btn { margin-left: auto; }
+
+    .footer {
+      margin-top: 32px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1);
+      color: #64748b; font-size: 14px; text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <div class="logo">🌙 NightShift-SecOps Guard</div>
+    <div class="subtitle">Panel de control — Ejecución, integraciones y tareas personalizadas</div>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('dashboard')">Dashboard</div>
+    <div class="tab" onclick="switchTab('tasks')">Tareas</div>
+    <div class="tab" onclick="switchTab('integrations')">Integraciones</div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="panel-dashboard" class="tab-panel active">
+    <div class="grid">
+      <div class="card">
+        <h2><span class="icon">⚡</span>Ejecutar Corrida Nocturna</h2>
+        <div class="controls">
+          <input type="text" id="runId" class="run-id-input" placeholder="ns-2026-12-18-01" value="ns-2026-12-18-01" />
+          <button class="btn btn-primary" id="runBtn"><span class="icon">▶</span> Ejecutar</button>
+          <button class="btn btn-secondary refresh-btn" onclick="loadStatus()"><span class="icon">🔄</span> Estado</button>
+          <span class="status-badge" id="statusBadge"><span class="status-dot"></span> Inactivo</span>
+        </div>
+        <div style="margin-bottom:12px;"><strong style="color:#94a3b8;font-size:13px;">Logs en tiempo real:</strong></div>
+        <div id="logs">Iniciando sesión… Los logs aparecerán aquí al ejecutar.\n</div>
+      </div>
+
+      <div class="card">
+        <h2><span class="icon">📊</span>Estado del Sistema</h2>
+        <div class="status-grid">
+          <div class="stat-card"><span class="val" id="statRunId">—</span><span class="lbl">Run ID</span></div>
+          <div class="stat-card"><span class="val" id="statCompleted">0</span><span class="lbl">Completados</span></div>
+          <div class="stat-card"><span class="val" id="statPending">0</span><span class="lbl">Pendientes</span></div>
+          <div class="stat-card"><span class="val" id="statRetries">0</span><span class="lbl">Reintentos</span></div>
+        </div>
+        <div style="margin-bottom:12px;"><strong style="color:#94a3b8;font-size:13px;">Pasos:</strong></div>
+        <ul class="steps-list" id="stepsList"></ul>
+        <div style="margin-top:24px;">
+          <h2 style="font-size:18px;margin-bottom:12px;"><span class="icon">📄</span>Morning Report</h2>
+          <div id="report">Cargando reporte…</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAREAS -->
+  <div id="panel-tasks" class="tab-panel">
+    <div class="card">
+      <h2><span class="icon">➕</span>Añadir Tarea Personalizada</h2>
+      <div class="task-form">
+        <div class="form-group">
+          <label>ID de tarea</label>
+          <input type="text" id="taskId" class="form-control" placeholder="task-cve-001" />
+        </div>
+        <div class="form-group">
+          <label>Tipo</label>
+          <select id="taskType" class="form-control">
+            <option value="security">Seguridad</option>
+            <option value="seo">SEO</option>
+          </select>
+        </div>
+        <div class="form-group" style="grid-column: span 2;">
+          <label>Título</label>
+          <input type="text" id="taskTitle" class="form-control" placeholder="Parchear CVE-2026-1234" />
+        </div>
+        <div class="form-group" style="grid-column: span 2;">
+          <label>Descripción</label>
+          <textarea id="taskDesc" class="form-control" rows="2" placeholder="Descripción de la tarea…"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Severidad</label>
+          <select id="taskSeverity" class="form-control">
+            <option value="low">Low</option>
+            <option value="medium" selected>Medium</option>
+            <option value="high">High</option>
+            <option value="critical">Critical</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Archivos objetivo (separados por coma)</label>
+          <input type="text" id="taskFiles" class="form-control" placeholder="src/auth/utils.py, package.json" />
+        </div>
+        <div style="grid-column: span 2; display:flex; gap:12px;">
+          <button class="btn btn-primary" onclick="addCustomTask()"><span class="icon">➕</span> Añadir Tarea</button>
+        </div>
+      </div>
+
+      <h2 style="font-size:18px;margin:24px 0 12px 0;"><span class="icon">📋</span>Tareas Registradas</h2>
+      <div class="tasks-list" id="tasksList">
+        <div class="empty">No hay tareas personalizadas aún.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTEGRACIONES -->
+  <div id="panel-integrations" class="tab-panel">
+    <div class="card">
+      <h2><span class="icon">🔗</span>Integraciones Disponibles</h2>
+      <p style="color:#94a3b8;margin-bottom:20px;">Configura las conexiones con las herramientas del stack NightShift-SecOps Guard.</p>
+      <div class="integrations-grid" id="integrationsGrid"></div>
+    </div>
+  </div>
+
+  <div class="footer">
+    NightShift-SecOps Guard • Night Shift Hackathon 2026 • WeMakeDevs / Sonar / Future AGI
+  </div>
+</div>
+
+<script>
+function switchTab(tabName) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  event.currentTarget.classList.add('active');
+  document.getElementById('panel-' + tabName).classList.add('active');
+  if (tabName === 'tasks') loadTasks();
+  if (tabName === 'integrations') loadIntegrations();
+}
+
+const runBtn = document.getElementById('runBtn');
+const runIdInput = document.getElementById('runId');
+const logsDiv = document.getElementById('logs');
+const statusBadge = document.getElementById('statusBadge');
+const statusDot = statusBadge.querySelector('.status-dot');
+const stepsList = document.getElementById('stepsList');
+const reportDiv = document.getElementById('report');
+let eventSource = null;
+
+function appendLog(text) {
+  const div = document.createElement('div'); div.className = 'log-line';
+  let html = text;
+  if (text.includes('falló') || text.includes('Error') || text.includes('error')) html = '<span class="log-error">' + escapeHtml(text) + '</span>';
+  else if (text.includes('completado') || text.includes('PASSED') || text.includes('generado')) html = '<span class="log-success">' + escapeHtml(text) + '</span>';
+  else if (text.includes('Iniciando agente') || text.includes('Agente')) html = '<span class="log-agent">' + escapeHtml(text) + '</span>';
+  else if (text.includes('[')) {
+    const bi = text.indexOf(']'); if (bi > 0) html = '<span class="log-time">' + escapeHtml(text.substring(0,bi+1)) + '</span> <span class="log-msg">' + escapeHtml(text.substring(bi+1)) + '</span>';
+  }
+  div.innerHTML = html; logsDiv.appendChild(div); logsDiv.scrollTop = logsDiv.scrollHeight;
+}
+function escapeHtml(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function clearLogs(){logsDiv.innerHTML='<div class="log-line"><span class="log-info">Esperando ejecución…</span></div>';}
+
+async function loadStatus(){
+  try{
+    const res=await fetch('/api/status'); const d=await res.json();
+    document.getElementById('statRunId').textContent=d.run_id||'—';
+    document.getElementById('statCompleted').textContent=d.completed_steps?.length||0;
+    document.getElementById('statPending').textContent=d.pending_steps?.length||0;
+    document.getElementById('statRetries').textContent=d.retry_count||0;
+    updateRunningState(d.is_running);
+    stepsList.innerHTML='';
+    const all=['triage','patch_worker','verifier','triage_seo','patch_seo','reporter'];
+    const completed=new Set(d.completed_steps||[]);
+    all.forEach(s=>{const li=document.createElement('li');li.className='step-badge '+(completed.has(s)?'done':'pending');li.textContent=s;stepsList.appendChild(li);});
+    const rep=await fetch('/api/report'); const repD=await rep.json();
+    reportDiv.textContent=repD.report&&repD.report.trim()?repD.report:'No hay morning report disponible aún.';
+  }catch(e){console.error('Error loadStatus:',e);}
+}
+function updateRunningState(r){
+  if(r){runBtn.disabled=true;runBtn.querySelector('.icon').textContent='⏳';runBtn.textContent=runBtn.textContent.replace('▶','⏳');statusBadge.className='status-badge status-running';statusDot.classList.add('running');statusBadge.querySelector('span:last-child').textContent='Ejecutando…';}
+  else{runBtn.disabled=false;runBtn.textContent='▶ Ejecutar';runBtn.querySelector('.icon').textContent='▶';statusBadge.className='status-badge status-idle';statusDot.classList.remove('running');statusBadge.querySelector('span:last-child').textContent='Inactivo';}
+}
+async function startRun(){
+  const runId=runIdInput.value.trim()||'ns-run';
+  clearLogs(); updateRunningState(true);
+  appendLog('['+new Date().toISOString()+'] Iniciando corrida: '+runId+'\n');
+  const res=await fetch('/api/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({run_id:runId})});
+  const data=await res.json();
+  if(data.error){appendLog('[ERROR] '+data.error+'\n');updateRunningState(false);return;}
+  if(eventSource){eventSource.close();}
+  eventSource=new EventSource('/api/stream');
+  eventSource.onmessage=(e)=>{const m=JSON.parse(e.data);if(m.type==='log')appendLog(m.line);else if(m.type==='end'){appendLog('\n[Sistema] Corrida finalizada.\n');eventSource.close();eventSource=null;updateRunningState(false);loadStatus();}};
+  eventSource.onerror=()=>{eventSource.close();eventSource=null;updateRunningState(false);}
+}
+runBtn.addEventListener('click',startRun);
+
+// TAREAS
+async function loadTasks(){
+  try{
+    const res=await fetch('/api/tasks'); const d=await res.json();
+    const list=document.getElementById('tasksList'); list.innerHTML='';
+    if(!d.tasks||d.tasks.length===0){list.innerHTML='<div class="empty">No hay tareas personalizadas aún.</div>';return;}
+    d.tasks.forEach(t=>{
+      const el=document.createElement('div'); el.className='task-item';
+      el.innerHTML='<div class="task-info"><h4>'+escapeHtml(t.title)+'</h4><p>'+escapeHtml(t.description||'')+'</p><div class="task-meta">'+t.type+' • '+t.severity+' • '+t.id+'</div></div><button class="btn btn-danger btn-sm" onclick="deleteTask(\''+t.id+'\')">Eliminar</button>';
+      list.appendChild(el);
+    });
+  }catch(e){console.error(e);}
+}
+async function addCustomTask(){
+  const task={id:document.getElementById('taskId').value,type:document.getElementById('taskType').value,title:document.getElementById('taskTitle').value,description:document.getElementById('taskDesc').value,severity:document.getElementById('taskSeverity').value,target_files:document.getElementById('taskFiles').value.split(',').map(s=>s.trim()).filter(Boolean)};
+  if(!task.id||!task.title){alert('ID y título son requeridos');return;}
+  const res=await fetch('/api/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(task)});
+  const d=await res.json();
+  if(d.task){appendLog('[Tarea] Creada: '+d.task.id+'\n');loadTasks();loadStatus();document.getElementById('taskId').value='';document.getElementById('taskTitle').value='';document.getElementById('taskDesc').value='';document.getElementById('taskFiles').value='';}
+}
+async function deleteTask(id){
+  if(!confirm('¿Eliminar tarea '+id+'?'))return;
+  await fetch('/api/tasks/'+id,{method:'DELETE'});
+  loadTasks();loadStatus();
+}
+
+// INTEGRACIONES
+async function loadIntegrations(){
+  try{
+    const res=await fetch('/api/integrations'); const d=await res.json();
+    const grid=document.getElementById('integrationsGrid'); grid.innerHTML='';
+    Object.entries(d.integrations).forEach(([key,t])=>{
+      const el=document.createElement('div'); el.className='integration-card '+(t.configured?'configured':'');
+      const fieldsHtml=t.fields_configured.length?('<div class="integration-fields">Configurado: '+t.fields_configured.join(', ')+'</div>'):'<div class="integration-fields">Sin configurar</div>';
+      el.innerHTML='<div class="integration-header"><div class="integration-name">'+escapeHtml(t.name)+'</div><span class="badge '+(t.configured?'badge-configured':'badge-pending')+'">'+(t.configured?'Configurado':'Pendiente')+'</span></div><div class="integration-desc">'+escapeHtml(t.description)+'</div>'+fieldsHtml+'<div class="integration-config"><div class="config-grid">'+t.fields.map(f=>'<div class="form-group"><label>'+f+'</label><input type="text" class="form-control" id="cfg_'+key+'_'+f+'" placeholder="'+f+'"></div>').join('')+'</div><div style="display:flex;gap:8px;"><button class="btn btn-secondary btn-sm" onclick="saveIntegration(\''+key+'\')">Guardar</button><button class="btn btn-primary btn-sm" onclick="testIntegration(\''+key+'\')">Probar</button></div><div id="testResult_'+key+'" class="test-result" style="display:none;"></div></div>';
+      grid.appendChild(el);
+    });
+  }catch(e){console.error(e);}
+}
+async function saveIntegration(key){
+  const data={}; document.querySelectorAll('[id^="cfg_'+key+'_"]').forEach(i=>{const f=i.id.replace('cfg_'+key+'_','');data[f]=i.value;});
+  const res=await fetch('/api/integrations/'+key,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  const d=await res.json(); if(d.status==='saved'){loadIntegrations();appendLog('[Integración] '+key+' guardada\n');}
+}
+async function testIntegration(key){
+  const res=await fetch('/api/integrations/'+key+'/test',{method:'POST'}); const d=await res.json();
+  const el=document.getElementById('testResult_'+key); el.style.display='block'; el.className='test-result '+(d.status==='success'?'success':'error'); el.textContent=d.message||d.error;
+}
+
+// Init
+loadStatus(); setInterval(loadStatus,10000);
+</script>
+</body>
+</html>

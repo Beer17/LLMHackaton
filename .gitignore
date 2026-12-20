@@ -28,6 +28,11 @@ runs/morning-report-*.md
 .DS_Store
 Thumbs.db
 
+# Video demo (generado localmente, no se trackea en git)
+video-demo/
+.renders/
+.hyperframes/
+
 # Python
 *.egg-info/
 .dist-info/

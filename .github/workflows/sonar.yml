@@ -73,6 +73,11 @@ jobs:
           args: >-
             -Dsonar.organization=Beer17
             -Dsonar.projectKey=Beer17_LLMHackaton
+            -Dsonar.projectName=NightShift-SecOps-Guard
+            -Dsonar.projectVersion=1.0
             -Dsonar.python.version=3.11
-            -Dsonar.tests=test_agents.py,scripts/pull_the_plug_test.py
+            -Dsonar.sourceEncoding=UTF-8
             -Dsonar.sources=agents,orchestrator.py,quickstart.ts,skills.ts,tools.ts,scripts/run_night_shift.py,scripts.omega
+            -Dsonar.tests=test_agents.py,scripts/pull_the_plug_test.py
+            -Dsonar.typescript.tsconfigPaths=tsconfig.json
+            -Dsonar.exclusions=node_modules/**,venv/**,.venv/**,__pycache__/**,dist/**,build/**,video-demo/**,integrations/**,docs/**,.github/**,.omega/**,*.example,*.example.json,*.example.yaml,*.example.yml,package-lock.json
