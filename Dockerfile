@@ -11,7 +11,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 # Copiar e instalar dependencias Python
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN python -m pip install --disable-pip-version-check --only-binary=:all: --no-cache-dir -r requirements.txt
 
 # Copiar código del proyecto
 COPY agents/ ./agents/

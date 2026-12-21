@@ -4,21 +4,35 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>NightShift-SecOps Guard — Panel de Control</title>
+  <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='nightshift-logo.jpeg') }}" />
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
-      background: #020617; color: #f8fafc;
+      background:
+        radial-gradient(circle at 50% -20%, rgba(14,165,233,0.18), transparent 36%),
+        linear-gradient(135deg, #020617 0%, #07152d 55%, #0a1a38 100%);
+      color: #f8fafc;
       font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       min-height: 100vh; padding: 24px;
     }
     .container { max-width: 1400px; margin: 0 auto; }
     header {
       display: flex; align-items: center; gap: 16px;
-      margin-bottom: 24px; padding-bottom: 20px;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
+      margin-bottom: 24px; padding: 16px 20px;
+      border: 1px solid rgba(56,189,248,0.16);
+      border-radius: 18px;
+      background: linear-gradient(135deg, rgba(2,6,23,0.96), rgba(10,26,56,0.88));
+      box-shadow: 0 14px 45px rgba(2,8,23,0.38);
     }
-    .logo { font-size: 28px; font-weight: 900; color: #38bdf8; display: flex; align-items: center; gap: 10px; }
-    .subtitle { color: #94a3b8; font-size: 16px; }
+    .brand-logo {
+      width: 76px; height: 76px; object-fit: cover;
+      border-radius: 14px; border: 1px solid rgba(56,189,248,0.28);
+      box-shadow: 0 0 28px rgba(56,189,248,0.14);
+    }
+    .brand-copy { display: flex; flex-direction: column; justify-content: center; }
+    .logo { font-size: 30px; font-weight: 900; color: #f8fafc; letter-spacing: 0.2px; }
+    .logo-accent { color: #38bdf8; }
+    .subtitle { color: #94a3b8; font-size: 15px; margin-top: 3px; }
 
     .tabs { display: flex; gap: 8px; margin-bottom: 24px; overflow-x: auto; }
     .tab {
@@ -159,21 +173,27 @@
       margin-top: 32px; padding-top: 20px; border-top: 1px solid rgba(255,255,255,0.1);
       color: #64748b; font-size: 14px; text-align: center;
     }
+
+    /* Accesibilidad */
+    .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
   </style>
 </head>
 <body>
 
 <div class="container">
   <header>
-    <div class="logo">🌙 NightShift-SecOps Guard</div>
-    <div class="subtitle">Panel de control — Ejecución, integraciones y tareas personalizadas</div>
+    <img class="brand-logo" src="{{ url_for('static', filename='nightshift-logo.jpeg') }}" alt="NightShift AI Agent SRE logo" />
+    <div class="brand-copy">
+      <div class="logo">NIGHT<span class="logo-accent">SHIFT</span></div>
+      <div class="subtitle">AI Agent SRE — Panel de control</div>
+    </div>
   </header>
 
-  <div class="tabs">
-    <div class="tab active" onclick="switchTab('dashboard')">Dashboard</div>
-    <div class="tab" onclick="switchTab('tasks')">Tareas</div>
-    <div class="tab" onclick="switchTab('integrations')">Integraciones</div>
-  </div>
+  <nav class="tabs" aria-label="Secciones del panel">
+    <button type="button" class="tab active" aria-controls="panel-dashboard" onclick="switchTab('dashboard')">Dashboard</button>
+    <button type="button" class="tab" aria-controls="panel-tasks" onclick="switchTab('tasks')">Tareas</button>
+    <button type="button" class="tab" aria-controls="panel-integrations" onclick="switchTab('integrations')">Integraciones</button>
+  </nav>
 
   <!-- DASHBOARD -->
   <div id="panel-dashboard" class="tab-panel active">
@@ -181,10 +201,11 @@
       <div class="card">
         <h2><span class="icon">⚡</span>Ejecutar Corrida Nocturna</h2>
         <div class="controls">
+          <label for="runId" class="sr-only">Identificador de corrida</label>
           <input type="text" id="runId" class="run-id-input" placeholder="ns-2026-12-18-01" value="ns-2026-12-18-01" />
           <button class="btn btn-primary" id="runBtn"><span class="icon">▶</span> Ejecutar</button>
           <button class="btn btn-secondary refresh-btn" onclick="loadStatus()"><span class="icon">🔄</span> Estado</button>
-          <span class="status-badge" id="statusBadge"><span class="status-dot"></span> Inactivo</span>
+          <span class="status-badge" id="statusBadge"><span class="status-dot"></span><span id="statusText">Inactivo</span></span>
         </div>
         <div style="margin-bottom:12px;"><strong style="color:#94a3b8;font-size:13px;">Logs en tiempo real:</strong></div>
         <div id="logs">Iniciando sesión… Los logs aparecerán aquí al ejecutar.\n</div>
@@ -214,26 +235,26 @@
       <h2><span class="icon">➕</span>Añadir Tarea Personalizada</h2>
       <div class="task-form">
         <div class="form-group">
-          <label>ID de tarea</label>
+          <label for="taskId">ID de tarea</label>
           <input type="text" id="taskId" class="form-control" placeholder="task-cve-001" />
         </div>
         <div class="form-group">
-          <label>Tipo</label>
+          <label for="taskType">Tipo</label>
           <select id="taskType" class="form-control">
             <option value="security">Seguridad</option>
             <option value="seo">SEO</option>
           </select>
         </div>
         <div class="form-group" style="grid-column: span 2;">
-          <label>Título</label>
+          <label for="taskTitle">Título</label>
           <input type="text" id="taskTitle" class="form-control" placeholder="Parchear CVE-2026-1234" />
         </div>
         <div class="form-group" style="grid-column: span 2;">
-          <label>Descripción</label>
+          <label for="taskDesc">Descripción</label>
           <textarea id="taskDesc" class="form-control" rows="2" placeholder="Descripción de la tarea…"></textarea>
         </div>
         <div class="form-group">
-          <label>Severidad</label>
+          <label for="taskSeverity">Severidad</label>
           <select id="taskSeverity" class="form-control">
             <option value="low">Low</option>
             <option value="medium" selected>Medium</option>
@@ -242,7 +263,7 @@
           </select>
         </div>
         <div class="form-group">
-          <label>Archivos objetivo (separados por coma)</label>
+          <label for="taskFiles">Archivos objetivo (separados por coma)</label>
           <input type="text" id="taskFiles" class="form-control" placeholder="src/auth/utils.py, package.json" />
         </div>
         <div style="grid-column: span 2; display:flex; gap:12px;">
@@ -321,8 +342,20 @@ async function loadStatus(){
   }catch(e){console.error('Error loadStatus:',e);}
 }
 function updateRunningState(r){
-  if(r){runBtn.disabled=true;runBtn.querySelector('.icon').textContent='⏳';runBtn.textContent=runBtn.textContent.replace('▶','⏳');statusBadge.className='status-badge status-running';statusDot.classList.add('running');statusBadge.querySelector('span:last-child').textContent='Ejecutando…';}
-  else{runBtn.disabled=false;runBtn.textContent='▶ Ejecutar';runBtn.querySelector('.icon').textContent='▶';statusBadge.className='status-badge status-idle';statusDot.classList.remove('running');statusBadge.querySelector('span:last-child').textContent='Inactivo';}
+  const statusText=document.getElementById('statusText');
+  if(r){
+    runBtn.disabled=true;
+    runBtn.innerHTML='<span class="icon">⏳</span> Ejecutando';
+    statusBadge.className='status-badge status-running';
+    statusDot.classList.add('running');
+    if(statusText) statusText.textContent='Ejecutando…';
+  }else{
+    runBtn.disabled=false;
+    runBtn.innerHTML='<span class="icon">▶</span> Ejecutar';
+    statusBadge.className='status-badge status-idle';
+    statusDot.classList.remove('running');
+    if(statusText) statusText.textContent='Inactivo';
+  }
 }
 async function startRun(){
   const runId=runIdInput.value.trim()||'ns-run';
@@ -372,7 +405,7 @@ async function loadIntegrations(){
     Object.entries(d.integrations).forEach(([key,t])=>{
       const el=document.createElement('div'); el.className='integration-card '+(t.configured?'configured':'');
       const fieldsHtml=t.fields_configured.length?('<div class="integration-fields">Configurado: '+t.fields_configured.join(', ')+'</div>'):'<div class="integration-fields">Sin configurar</div>';
-      el.innerHTML='<div class="integration-header"><div class="integration-name">'+escapeHtml(t.name)+'</div><span class="badge '+(t.configured?'badge-configured':'badge-pending')+'">'+(t.configured?'Configurado':'Pendiente')+'</span></div><div class="integration-desc">'+escapeHtml(t.description)+'</div>'+fieldsHtml+'<div class="integration-config"><div class="config-grid">'+t.fields.map(f=>'<div class="form-group"><label>'+f+'</label><input type="text" class="form-control" id="cfg_'+key+'_'+f+'" placeholder="'+f+'"></div>').join('')+'</div><div style="display:flex;gap:8px;"><button class="btn btn-secondary btn-sm" onclick="saveIntegration(\''+key+'\')">Guardar</button><button class="btn btn-primary btn-sm" onclick="testIntegration(\''+key+'\')">Probar</button></div><div id="testResult_'+key+'" class="test-result" style="display:none;"></div></div>';
+      el.innerHTML='<div class="integration-header"><div class="integration-name">'+escapeHtml(t.name)+'</div><span class="badge '+(t.configured?'badge-configured':'badge-pending')+'">'+(t.configured?'Configurado':'Pendiente')+'</span></div><div class="integration-desc">'+escapeHtml(t.description)+'</div>'+fieldsHtml+'<div class="integration-config"><div class="config-grid">'+t.fields.map(f=>'<div class="form-group"><label for="cfg_'+key+'_'+f+'">'+f+'</label><input type="text" class="form-control" id="cfg_'+key+'_'+f+'" placeholder="'+f+'"></div>').join('')+'</div><div style="display:flex;gap:8px;"><button class="btn btn-secondary btn-sm" onclick="saveIntegration(\''+key+'\')">Guardar</button><button class="btn btn-primary btn-sm" onclick="testIntegration(\''+key+'\')">Probar</button></div><div id="testResult_'+key+'" class="test-result" style="display:none;"></div></div>';
       grid.appendChild(el);
     });
   }catch(e){console.error(e);}

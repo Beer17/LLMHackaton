@@ -14,11 +14,13 @@ import threading
 from datetime import datetime, timezone
 from pathlib import Path
 
+from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, render_template, request, stream_with_context
 
 from agents.common import read_json, read_text, utc_now_iso, write_json
 
 app = Flask(__name__)
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 BASE_DIR = Path(__file__).resolve().parent
 CHECKPOINT_PATH = BASE_DIR / "state" / "checkpoint.json"
@@ -309,6 +311,11 @@ INTEGRATION_TEMPLATES = {
         "fields": ["OBSIDIAN_VAULT_PATH"],
         "description": "Integración con tu vault de Obsidian",
     },
+    "openrouter": {
+        "name": "OpenRouter",
+        "fields": ["OPENROUTER_API_KEY", "OPENROUTER_MODEL"],
+        "description": "Acceso a modelos de IA para pruebas y agentes",
+    },
 }
 
 
@@ -334,6 +341,8 @@ def _integration_result(integration_id: str, config: dict) -> str:
         return f"✅ Omega API en {config.get('OMEGA_API_URL', 'N/A')}"
     if integration_id == "obsidian":
         return f"✅ Vault Obsidian en {config.get('OBSIDIAN_VAULT_PATH', 'N/A')}"
+    if integration_id == "openrouter":
+        return "✅ OpenRouter API clave válida"
     return "✅ Conexión exitosa"
 
 
