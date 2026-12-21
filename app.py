@@ -8,6 +8,7 @@ import json
 import os
 import queue
 import re
+import secrets
 import subprocess
 import sys
 import threading
@@ -16,11 +17,20 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from flask import Flask, Response, jsonify, render_template, request, stream_with_context
+from flask_wtf.csrf import CSRFProtect, generate_csrf
 
 from agents.common import read_json, read_text, utc_now_iso, write_json
 
 app = Flask(__name__)
 load_dotenv(Path(__file__).resolve().parent / ".env")
+app.config.update(
+    SECRET_KEY=os.getenv("NIGHTSHIFT_SECRET_KEY") or secrets.token_hex(32),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.getenv("NIGHTSHIFT_COOKIE_SECURE", "0") == "1",
+    WTF_CSRF_ENABLED=os.getenv("NIGHTSHIFT_CSRF_ENABLED", "1").lower() in {"1", "true", "yes"},
+)
+csrf = CSRFProtect(app)
 
 BASE_DIR = Path(__file__).resolve().parent
 CHECKPOINT_PATH = BASE_DIR / "state" / "checkpoint.json"
@@ -107,7 +117,7 @@ def run_orchestrator(run_id: str, output_queue: queue.Queue) -> None:
 # ============================================================
 @app.route("/")
 def index():
-    return render_template("index.html")
+    return render_template("index.html", csrf_token=generate_csrf())
 
 
 @app.route("/api/status")

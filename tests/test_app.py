@@ -11,6 +11,8 @@ import app as web_app
 
 @pytest.fixture(autouse=True)
 def _reset_app_state():
+    web_app.app.config["TESTING"] = True
+    web_app.app.config["WTF_CSRF_ENABLED"] = False
     web_app.is_running = False
     while not web_app.log_queue.empty():
         try:
@@ -345,3 +347,22 @@ def test_stream_heartbeat_and_end(monkeypatch):
     assert b"heartbeat" in response.data
     assert b"linea de log" in response.data
     assert b'"type": "end"' in response.data
+
+
+def test_mutating_api_requires_csrf_token(client):
+    web_app.app.config["WTF_CSRF_ENABLED"] = True
+    test_client = web_app.app.test_client()
+
+    rejected = test_client.post("/api/tasks", json={"title": "Sin CSRF"})
+    assert rejected.status_code == 400
+
+    get_response = test_client.get("/")
+    csrf_token = get_response.get_data(as_text=True).split('name="csrf-token" content="', 1)[1].split('"', 1)[0]
+    assert csrf_token
+
+    accepted = test_client.post(
+        "/api/tasks",
+        json={"title": "Con CSRF"},
+        headers={"X-CSRFToken": csrf_token},
+    )
+    assert accepted.status_code == 200
